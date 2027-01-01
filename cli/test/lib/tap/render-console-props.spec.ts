@@ -351,6 +351,49 @@ describe('lib/tap/render/console-props', () => {
       `)
     })
 
+    it('lists a table that has no rows to compare, by its data or else its own entry', () => {
+      const envelope: TapConsoleProps = {
+        name: 'request',
+        type: 'command',
+        props: {},
+        table: {
+          1: { name: 'Headers', data: { Accept: 'application/json' } },
+          2: { name: 'Cookies', data: 'none sent' },
+          3: { name: 'Redirects', data: ['/login'] },
+        },
+      }
+
+      expect(renderProps(envelope)).toMatchInlineSnapshot(`
+        "CONSOLE PROPS
+          (nothing here)
+
+        HEADERS
+          Accept  application/json
+
+        COOKIES
+          name  Cookies
+          data  none sent
+
+        REDIRECTS
+          1  /login"
+      `)
+    })
+
+    it('renders an error sent as an object by its fields, and omits an empty one', () => {
+      const envelope: TapConsoleProps = { name: 'get', type: 'command', props: { Selector: '.missing' } }
+
+      expect(renderProps({ ...envelope, error: { name: 'AssertionError', message: 'Timed out retrying' } })).toMatchInlineSnapshot(`
+        "CONSOLE PROPS
+          Selector  .missing
+
+        ERROR
+          name     AssertionError
+          message  Timed out retrying"
+      `)
+
+      expect(renderProps({ ...envelope, error: {} })).toBe(renderProps(envelope))
+    })
+
     it('renders a withheld table cell in full with aborted styling', () => {
       const withheld = '[12,345 characters withheld — pass --json to include it]'
 

@@ -22,6 +22,9 @@ export interface TapCliCommand extends TapNativeCommandSchema {
   handler: (...args: any[]) => Promise<number>
 }
 
+/** Per-outcome test counts. Another Cypress version can leave out one it doesn't report. */
+export type TapRunCounts = Partial<Record<'passed' | 'failed' | 'pending' | 'skipped', number>>
+
 /**
  * The `run-state` payload reported by the running Cypress session's tap
  * binding. Mirrors the app-side result shape, which travels over CDP as
@@ -31,15 +34,18 @@ export interface TapRunState {
   /** Relative path of the selected spec, or `null` before one is selected. */
   spec: string | null
   /** Number of specs the session can run. */
-  totalSpecs: number
-  /** Where the selected spec is in its run; absent until a spec is selected. */
-  state?: 'loading' | 'running' | 'passed' | 'failed'
+  totalSpecs?: number
+  /**
+   * Where the selected spec is in its run: `loading`, `running`, `passed` or `failed`, or
+   * a state only another Cypress version has. Absent until a spec is selected.
+   */
+  state?: string
   /** The run the other fields describe, named by its start time; `null` while loading. */
   startedAt?: string | null
   /** Number of tests the selected spec declares. */
   totalTests?: number
   /** Per-outcome test counts for the selected spec. */
-  results?: { passed: number, failed: number, pending: number, skipped: number }
+  results?: TapRunCounts
   /** Why the spec could not run, when it failed to build. */
   error?: string
   /** The currently pinned command, if any. */
@@ -76,7 +82,7 @@ export interface TapStatus {
   /** Number of tests the selected spec declares. */
   totalTests?: number
   /** Per-outcome test counts for the selected spec. */
-  results?: { passed: number, failed: number, pending: number, skipped: number }
+  results?: TapRunCounts
   /** Why the spec could not run, when it failed to build or threw while loading, or why the project could not load, when the status is `error`. */
   error?: string
   /**

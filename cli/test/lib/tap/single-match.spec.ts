@@ -75,6 +75,12 @@ describe('lib/tap/aut/single-match resolveAmbiguity', () => {
     })
   })
 
+  it('still answers when the session sends selectors of another shape', async () => {
+    const { session } = makeSession({ count: 2 }, { result: { selectors: ['li[data-i="1"]', 'li[data-i="2"]'] } })
+
+    expect(await resolveAmbiguity(session, frame, '.item')).to.deep.include({ ambiguous: true, count: 2, selectors: [] })
+  })
+
   it('still answers when the session reports a failure for the selectors', async () => {
     const { session } = makeSession({ count: 2 }, { error: { code: 'NO_AUT', message: 'no app under test is loaded' } })
 

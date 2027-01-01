@@ -1,13 +1,14 @@
 import chalk from 'chalk'
 
-import type { TapReporterAgent, TapReporterCommand, TapReporterError, TapReporterSession, TapReporterSpecTest, TapReporterSpecView, TapReporterStats, TapReporterSuite, TapReporterView } from '@packages/cypress-sessions'
+import type { TapReporterAgent, TapReporterCommand, TapReporterError, TapReporterSession, TapReporterSpecTest, TapReporterSuite, TapReporterView } from '@packages/cypress-sessions'
+import type { ReadableReporterSpecView, ReadableReporterView } from '../session-results'
 import { color, countsLine, emptyState, heading, layout, startedAtLabel, stateBadge, table, titleLine } from './format'
 import { aliasSuffix, cleanedSuffix, commandLabel, formatMessage, networkDot, networkSuffix, sectionHeading } from './command-row'
 
 // The panel's status badge colors: red for a failed session, orange while one
 // is being recreated, the reporter's jade otherwise.
 const sessionStatus = (status: string | undefined): string => {
-  if (status === undefined) {
+  if (status == null) {
     return ''
   }
 
@@ -198,7 +199,7 @@ const renderError = (error: TapReporterError): string[] => {
   return lines
 }
 
-export const renderReporterHuman = (view: TapReporterView): string => {
+export const renderReporterHuman = (view: ReadableReporterView): string => {
   const { icon, word } = stateBadge[view.test.state]
   const hookNames = new Map(view.hooks.map(({ hookId, hookName }) => [hookId, hookName]))
   const sections = sectionize(view.commands)
@@ -243,7 +244,7 @@ const formatDuration = (duration: number | undefined): string => {
   return displayHours === '0' ? `${displayMinutes}:${displaySeconds}` : `${displayHours}:${displayMinutes}:${displaySeconds}`
 }
 
-const statsLine = (stats: TapReporterStats): string => {
+const statsLine = (stats: ReadableReporterSpecView['stats']): string => {
   return `${countsLine(stats)}  ${chalk.dim(formatDuration(stats.duration))}`
 }
 
@@ -283,7 +284,7 @@ const specSuiteSections = (suites: TapReporterSuite[]): string[][] => {
   return suites.map((suite) => [heading(suite.title), ...renderSpecTests(suite.tests, '  ')])
 }
 
-export const renderReporterSpecHuman = (view: TapReporterSpecView): string => {
+export const renderReporterSpecHuman = (view: ReadableReporterSpecView): string => {
   const specTitle = view.startedAt ? `${chalk.bold(view.spec)}  ${startedAtLabel(view.startedAt)}` : chalk.bold(view.spec)
 
   const header = [

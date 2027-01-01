@@ -155,7 +155,7 @@ export const extractAria = (
 
     const byId = new Map<string, AXNode>()
 
-    for (const node of axNodes as AXNode[]) {
+    for (const node of axNodes) {
       byId.set(node.nodeId, node)
     }
 
@@ -168,7 +168,7 @@ export const extractAria = (
       return base
     }
 
-    const rootId = (axNodes as AXNode[]).find((node) => node.backendDOMNodeId === backendNodeId)?.nodeId
+    const rootId = axNodes.find((node) => node.backendDOMNodeId === backendNodeId)?.nodeId
 
     if (rootId === undefined) {
       return base

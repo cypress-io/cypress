@@ -1,11 +1,12 @@
 import { TAP_EXEC_METHOD, TapError, InvalidValueTapError } from '@packages/cypress-sessions'
-import type { ResolveSelectorMatch, ResolveSelectorResult } from '@packages/cypress-sessions'
+import type { ResolveSelectorMatch } from '@packages/cypress-sessions'
 
 import { validateExecResult } from '../tap-connection'
 import type { TapConnection } from '../tap-connection'
 import { createFrameIsolatedWorld } from './cdp'
 import { invalidSelectorError } from './frame'
 import type { AutFrame } from './frame'
+import { isResolveSelectorResult } from '../session-results'
 import { countMatches } from './scripts'
 import type { MatchCountResult } from './scripts'
 
@@ -43,7 +44,7 @@ const disambiguatingSelectors = async (connection: TapConnection, selector: stri
   try {
     const outcome = validateExecResult(await connection.call(TAP_EXEC_METHOD, ['resolve-selector', { selector }, {}]))
 
-    return 'error' in outcome ? [] : (outcome.result as ResolveSelectorResult).selectors
+    return 'result' in outcome && isResolveSelectorResult(outcome.result) ? outcome.result.selectors : []
   } catch {
     return []
   }
@@ -69,7 +70,7 @@ export const resolveAmbiguity = async (
     throw new TapError('FRAME_READ_FAILED', { message: `resolving "${selector}" in the app under test failed: ${exceptionDetails.exception?.description || exceptionDetails.text}` })
   }
 
-  const { count, invalidSelector } = result.value as MatchCountResult
+  const { count, invalidSelector }: MatchCountResult = result.value
 
   if (invalidSelector) {
     throw invalidSelectorError(selector)

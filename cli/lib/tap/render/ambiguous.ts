@@ -4,6 +4,8 @@ import { MAX_DERIVED_SELECTORS } from '@packages/cypress-sessions'
 import type { FrameAmbiguousResult } from '../aut/single-match'
 import { color, columns, layout, quoted } from './format'
 
+export const isAmbiguousResult = (result: object): result is FrameAmbiguousResult => 'ambiguous' in result
+
 // dom, aria, and inspect all answer an ambiguous selector the same way, so they
 // render it the same way: what went wrong, then the matches. Either column
 // re-runs the read — `--at <index>`, or the unique selector.

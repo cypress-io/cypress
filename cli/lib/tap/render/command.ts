@@ -1,6 +1,7 @@
 import chalk from 'chalk'
 
-import type { TapCommandEntry, TapCommandHook, TapCommandResult, TapCommandSnapshot, TapConsoleProps, TapNetworkInfo } from '@packages/cypress-sessions'
+import type { TapCommandSnapshot, TapConsoleProps, TapNetworkInfo } from '@packages/cypress-sessions'
+import type { ReadableCommandResult } from '../session-results'
 import { color, definitionList, emptyState, heading, indent, layout, stateBadge, table } from './format'
 import { aliasSuffix, cleanedSuffix, commandLabel, formatMessage, networkDot, networkSuffix, sectionHeading } from './command-row'
 import { renderConsolePropsHuman } from './console-props'
@@ -33,7 +34,7 @@ const networkEntries = (network: TapNetworkInfo): Array<[string, string]> => {
 // (dash-prefixed when chained), network dot, styled message, alias badge — with
 // the state spelled out the way the reporter's test header does. A row with no
 // state yet (a route registration) simply has no icon and no word.
-const entryHeader = (entry: TapCommandEntry): string => {
+const entryHeader = (entry: ReadableCommandResult): string => {
   const state = entry.state ? stateBadge[entry.state] : undefined
   const name = commandLabel(entry)
   const styledName = entry.state === 'failed' ? color.fail.bold(name) : chalk.bold(name)
@@ -55,7 +56,7 @@ const entryHeader = (entry: TapCommandEntry): string => {
 // Which section of the reporter panel the row sits under, printed above it as
 // the reporter's own log prints its section titles — the context a lone row has
 // no way to show, and what its `<hookId>:<number>` handle qualifies.
-const hookLine = (hook: TapCommandHook): string => sectionHeading(hook.hookName, hook.hookId)
+const hookLine = (hook: ReadableCommandResult['hook']): string => sectionHeading(hook.hookName, hook.hookId)
 
 // Wall clock rather than an offset: a snapshot's time is only useful lined up
 // against something else — another command's snapshots, a server log — and the
@@ -107,7 +108,7 @@ const consolePropsBlock = (props: TapConsoleProps | undefined, options: ConsoleP
   return renderConsolePropsHuman(props, options).split('\n')
 }
 
-export const renderCommandHuman = (result: TapCommandResult, options: ConsolePropsOptions = {}): string => {
+export const renderCommandHuman = (result: ReadableCommandResult, options: ConsolePropsOptions = {}): string => {
   const network = result.network && networkEntries(result.network)
 
   return layout([

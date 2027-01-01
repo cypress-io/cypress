@@ -16,18 +16,24 @@ interface GraphqlEnvelope {
   errors?: unknown
 }
 
+const isEnvelope = (value: unknown): value is GraphqlEnvelope => typeof value === 'object' && value !== null
+
 const firstErrorMessage = (envelopeErrors: unknown): string | null => {
-  const first = Array.isArray(envelopeErrors) ? envelopeErrors[0] as { message?: unknown } | null : undefined
+  const first: unknown = Array.isArray(envelopeErrors) ? envelopeErrors[0] : undefined
 
   if (first === undefined) {
     return null
   }
 
-  return typeof first?.message === 'string' ? first.message : 'The session reported an unnamed GraphQL error.'
+  if (typeof first === 'object' && first !== null && 'message' in first && typeof first.message === 'string') {
+    return first.message
+  }
+
+  return 'The session reported an unnamed GraphQL error.'
 }
 
-const validateEnvelope = <T>(operationName: string, envelope: GraphqlEnvelope | null): T => {
-  if (!envelope || typeof envelope !== 'object') {
+const validateEnvelope = <T>(operationName: string, envelope: unknown): T => {
+  if (!isEnvelope(envelope)) {
     return throwTapError('GRAPHQL_FAILED', `The session answered ${operationName} with an unrecognizable response.`)
   }
 
@@ -41,6 +47,7 @@ const validateEnvelope = <T>(operationName: string, envelope: GraphqlEnvelope | 
     return throwTapError('GRAPHQL_FAILED', `The session answered ${operationName} without data.`)
   }
 
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because the session's GraphQL server resolves the operation against its schema, and T is generated from that same operation and schema
   return envelope.data as T
 }
 
@@ -115,5 +122,5 @@ export const querySessionGraphql = async <TResult>(session: LiveSessionState, op
     return throwTapError('GRAPHQL_FAILED', `The session answered ${operationName} with a non-JSON response.`, err)
   })
 
-  return validateEnvelope<TResult>(operationName, envelope as GraphqlEnvelope | null)
+  return validateEnvelope<TResult>(operationName, envelope)
 }

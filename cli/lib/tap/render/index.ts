@@ -1,4 +1,4 @@
-import type { ClearResult, PinResult, TapCommandName, TapCommandResult, TapNativeCommandName, TapReporterSpecView, TapReporterView } from '@packages/cypress-sessions'
+import type { TapCommandName, TapNativeCommandName } from '@packages/cypress-sessions'
 import type { TapRunResult } from '../commands/run'
 import type { TapSessionSummary } from '../commands/sessions'
 import type { TapSpecEntry } from '../commands/specs'
@@ -7,7 +7,8 @@ import type { FrameDomResult } from '../commands/dom'
 import type { FrameAriaResult } from '../commands/aria'
 import type { FrameInspectResult } from '../commands/inspect'
 import type { FrameAmbiguousResult } from '../aut/single-match'
-import { renderAmbiguousHuman } from './ambiguous'
+import { isCommandResult, isPinResult, isReporterSpecView, isReporterView } from '../session-results'
+import { isAmbiguousResult, renderAmbiguousHuman } from './ambiguous'
 import { renderReporterHuman, renderReporterSpecHuman } from './reporter'
 import { renderRunHuman } from './run'
 import { renderSessionsHuman } from './sessions'
@@ -20,55 +21,64 @@ import { renderPinHuman } from './pin'
 import { renderCommandHuman } from './command'
 
 /**
- * The CLI-side rendering half of a tap command's definition. A command that
+ * The CLI-side rendering half of a command the session runs. A command that
  * declares `renderHuman` prints that rendering by default; `--json` bypasses it
- * for the raw result. Commands without one keep printing JSON. The result shape
- * a renderer receives is the command's typed interface from the shared
- * `@packages/cypress-sessions` contract; `options` are the command's invoked
- * options, for a command whose result shape depends on them. Returning
- * undefined declines the rendering for the invoked options, printing the raw
- * JSON as if `--json` had been passed.
+ * for the raw result. Commands without one keep printing JSON. The result comes
+ * from the session, so a renderer checks its shape first; `options` are the
+ * command's invoked options, for a command whose result shape depends on them.
+ * Returning undefined declines the rendering, for the invoked options or for a
+ * result of another shape, printing the raw JSON as if `--json` had been passed.
  */
 export interface TapCommandRendering {
   renderHuman: (result: unknown, options: Record<string, string>) => string | undefined
 }
 
-// The selector-taking AUT reads answer an ambiguous selector in place of the
-// read they were asked for, so each one renders that answer instead of its own.
-const orAmbiguous = <T>(render: (result: T) => string) => {
-  return (result: unknown): string => {
-    const ambiguous = result as FrameAmbiguousResult
-
-    return ambiguous.ambiguous ? renderAmbiguousHuman(ambiguous) : render(result as T)
-  }
-}
-
-const renderings: Partial<Record<TapCommandName | TapNativeCommandName, TapCommandRendering>> = {
+const renderings: Partial<Record<string, TapCommandRendering>> = {
   reporter: {
     renderHuman: (result) => {
       // Only the no-test spec overview carries `stats`; the single-test view never does.
-      const view = result as TapReporterView | TapReporterSpecView
+      if (isReporterSpecView(result)) {
+        return renderReporterSpecHuman(result)
+      }
 
-      return 'stats' in view ? renderReporterSpecHuman(view) : renderReporterHuman(view)
+      return isReporterView(result) ? renderReporterHuman(result) : undefined
     },
   },
   command: {
     renderHuman: (result, options) => {
-      return renderCommandHuman(result as TapCommandResult, {
-        depth: options.depth,
-      })
+      return isCommandResult(result) ? renderCommandHuman(result, { depth: options.depth }) : undefined
     },
   },
-  run: { renderHuman: (result) => renderRunHuman(result as TapRunResult) },
-  sessions: { renderHuman: (result) => renderSessionsHuman(result as TapSessionSummary[]) },
-  specs: { renderHuman: (result) => renderSpecsHuman(result as TapSpecEntry[]) },
-  status: { renderHuman: (result) => renderStatusHuman(result as TapStatus) },
-  dom: { renderHuman: orAmbiguous<FrameDomResult>(renderDomHuman) },
-  aria: { renderHuman: orAmbiguous<FrameAriaResult>(renderAriaHuman) },
-  inspect: { renderHuman: orAmbiguous<FrameInspectResult>(renderInspectHuman) },
-  pin: { renderHuman: (result) => renderPinHuman(result as PinResult | ClearResult) },
+  pin: { renderHuman: (result) => isPinResult(result) ? renderPinHuman(result) : undefined },
+} satisfies Partial<Record<TapCommandName, TapCommandRendering>>
+
+export const renderingFor = (command: string): TapCommandRendering | undefined => renderings[command]
+
+/** What each CLI-native command prints, keyed by its name. */
+export interface TapNativeResults {
+  sessions: TapSessionSummary[]
+  status: TapStatus
+  specs: TapSpecEntry[]
+  run: TapRunResult
+  dom: FrameDomResult | FrameAmbiguousResult
+  aria: FrameAriaResult | FrameAmbiguousResult
+  inspect: FrameInspectResult | FrameAmbiguousResult
 }
 
-export const renderingFor = (command: string): TapCommandRendering | undefined => {
-  return renderings[command as TapCommandName | TapNativeCommandName]
+// The selector-taking AUT reads answer an ambiguous selector in place of the
+// read they were asked for, so each one renders that answer instead of its own.
+const orAmbiguous = <T extends object>(render: (result: T) => string) => {
+  return (result: T | FrameAmbiguousResult): string => {
+    return isAmbiguousResult(result) ? renderAmbiguousHuman(result) : render(result)
+  }
+}
+
+export const nativeRenderings: { [C in TapNativeCommandName]: (result: TapNativeResults[C]) => string } = {
+  sessions: renderSessionsHuman,
+  status: renderStatusHuman,
+  specs: renderSpecsHuman,
+  run: renderRunHuman,
+  dom: orAmbiguous(renderDomHuman),
+  aria: orAmbiguous(renderAriaHuman),
+  inspect: orAmbiguous(renderInspectHuman),
 }

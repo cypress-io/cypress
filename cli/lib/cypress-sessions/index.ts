@@ -218,6 +218,10 @@ export const resolveLiveSession = async (options: ResolveSessionOptions, { allow
   return { session, reason, candidateCount: live.length }
 }
 
+export const hasBrowserAttached = (session: LiveSessionState): session is ReadySessionState => {
+  return session.cdpBrowserWsUrl !== null
+}
+
 // Adds the browser-readiness requirement to resolveLiveSession: the session
 // it returns is guaranteed to have a browser attached. Gate on the browser
 // before selecting so a browserless session never shadows a ready one that
@@ -225,7 +229,7 @@ export const resolveLiveSession = async (options: ResolveSessionOptions, { allow
 export const resolveSession = async (options: ResolveSessionOptions): Promise<SessionSelection> => {
   const live = await liveMatches(options)
 
-  const ready = live.filter((record): record is ReadySessionState => record.cdpBrowserWsUrl !== null)
+  const ready = live.filter(hasBrowserAttached)
 
   if (ready.length === 0) {
     throw new TapError('NO_BROWSER_ATTACHED')

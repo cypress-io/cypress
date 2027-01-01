@@ -55,18 +55,17 @@ export interface TapConnection {
 // The code is the whole of a failure envelope; `detail` is optional, so a payload
 // carrying only a code is well-formed.
 const isFailureError = (error: unknown): error is TapErrorPayload => {
-  return !!error && typeof error === 'object' && typeof (error as any).code === 'string'
+  return !!error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
 }
 
 export const validateExecResult = (value: unknown): TapExecResult => {
-  const outcome = value as TapExecResult | null | undefined
   const fail = () => throwTapError('PROTOCOL_MISMATCH', `${TAP_EXEC_METHOD} returned an unrecognizable result.`)
 
-  if (!outcome || typeof outcome !== 'object') return fail()
+  if (!value || typeof value !== 'object') return fail()
 
-  if ('error' in outcome) return isFailureError(outcome.error) ? outcome : fail()
+  if ('error' in value) return isFailureError(value.error) ? { error: value.error } : fail()
 
-  if ('result' in outcome) return outcome
+  if ('result' in value) return value
 
   return fail()
 }
@@ -80,7 +79,7 @@ const isSessionGoneError = (err: unknown): boolean => {
     return false
   }
 
-  return matchesAnyMessage(err, sessionGoneMessages) || matchesAnyMessage((err as { cause?: unknown }).cause, sessionGoneMessages)
+  return matchesAnyMessage(err, sessionGoneMessages) || ('cause' in err && matchesAnyMessage(err.cause, sessionGoneMessages))
 }
 
 interface PageTargetInfo {

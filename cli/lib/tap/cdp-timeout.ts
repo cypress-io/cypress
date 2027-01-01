@@ -53,9 +53,8 @@ export const withCdpDeadline = async <T> (work: Promise<T>, what: string, ms: nu
  * subscriptions and `close` don't go through it and stay unbounded.
  */
 export const boundCdpCalls = (client: CRI.Client, ms: number): void => {
-  const send = client.send.bind(client) as (...args: unknown[]) => Promise<unknown>
-
-  client.send = ((method: string, ...rest: unknown[]) => {
-    return withCdpDeadline(send(method, ...rest), method, ms)
-  }) as CRI.Client['send']
+  // A proxy keeps `send`'s overloads, which a wrapping function would have to restate
+  client.send = new Proxy(client.send, {
+    apply: (send, _thisArg, args) => withCdpDeadline(Reflect.apply(send, client, args), args[0], ms),
+  })
 }

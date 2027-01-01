@@ -1,4 +1,4 @@
-import { baseConfig, cliOverrides, jsonConfig, nodeConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, cliOverrides, jsonConfig, nodeConfig, noTypeAssertionsConfig, regexpConfig, userNodeConfig, vitestConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
@@ -19,6 +19,7 @@ export default [
       },
     },
   },
+  noTypeAssertionsConfig(['lib/tap/**']),
   {
     // Build scripts run once from the command line, where sync fs is simpler and blocks nothing else
     files: ['scripts/**'],

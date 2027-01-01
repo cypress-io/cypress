@@ -25,15 +25,21 @@ const CLOUD_URLS = {
   production: 'https://cloud.cypress.io',
 } as const
 
+type CloudEnv = keyof typeof CLOUD_URLS
+
+const isCloudEnv = (name: string | undefined): name is CloudEnv => {
+  return name !== undefined && Object.prototype.hasOwnProperty.call(CLOUD_URLS, name)
+}
+
 // Which collector the environment names, if it names one this CLI has a URL for:
 // the collector variable the app reads (see EventCollectorActions), then the
 // internal environment it is normally derived from. An unrecognized value is no
 // collector at all, so a typo cannot pass for naming one and land a source
 // checkout's traffic in the production analytics.
-const namedCollectorEnv = (): keyof typeof CLOUD_URLS | undefined => {
-  const named = (process.env.CYPRESS_INTERNAL_EVENT_COLLECTOR_ENV ?? process.env.CYPRESS_INTERNAL_ENV) as keyof typeof CLOUD_URLS
+const namedCollectorEnv = (): CloudEnv | undefined => {
+  const named = process.env.CYPRESS_INTERNAL_EVENT_COLLECTOR_ENV ?? process.env.CYPRESS_INTERNAL_ENV
 
-  return Object.prototype.hasOwnProperty.call(CLOUD_URLS, named) ? named : undefined
+  return isCloudEnv(named) ? named : undefined
 }
 
 const eventCollectorUrl = (includeMachineId = false): string => {

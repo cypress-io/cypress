@@ -107,14 +107,18 @@ result whose depth the CLI does not control.
 
 1. Write `x.ts`, named after the command, exporting
    `renderXHuman(result: <TypedResult>): string` that returns `layout([...blocks])` built from `format.ts` primitives.
-2. Register it in [`index.ts`](./index.ts) under the command name. Declaring
-   `renderHuman` makes the command print the rendering by default; `--json`
-   bypasses it. A command with no entry keeps printing JSON, and a `renderHuman`
-   that returns undefined declines for the options it was invoked with, printing
-   the raw JSON instead — a per-option escape hatch for a result no view can
-   honestly render.
+2. Register it in [`index.ts`](./index.ts) under the command name: in
+   `nativeRenderings` for a command the CLI answers itself, with its result type
+   in `TapNativeResults`, or in `renderings` for a command the session runs. The
+   command then prints the rendering by default; `--json` bypasses it. A session
+   command with no entry keeps printing JSON, and a `renderHuman` that returns
+   undefined declines, for the options it was invoked with or for a result of
+   another shape, printing the raw JSON instead — an escape hatch for a result no
+   view can honestly render.
 3. The `result` shape is the command's typed interface: from the shared
    `@packages/cypress-sessions` contract for binding commands, or from the CLI
    side (`commands/*.ts`, `types.ts`) for commands the CLI answers itself, as
-   the imports at the top of `index.ts` show — render from that, and let anything
+   the imports at the top of `index.ts` show. A result from the session can come from
+   another Cypress version, so check it with a guard in
+   [`session-results.ts`](../session-results.ts) first — render from that, and let anything
    machine-facing stay reachable through `--json`.

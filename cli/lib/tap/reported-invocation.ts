@@ -2,11 +2,15 @@ import type { TapCliOptions } from './types'
 import type { TapCommandName, TapNativeCommandName } from '@packages/cypress-sessions'
 import { KNOWN_COMMANDS } from '@packages/cypress-sessions'
 
-type ReportedCommand = TapNativeCommandName | TapCommandName | 'unknown'
+type KnownCommand = TapNativeCommandName | TapCommandName
+
+type ReportedCommand = KnownCommand | 'unknown'
+
+const isKnownCommand = (command: string): command is KnownCommand => KNOWN_COMMANDS.has(command)
 
 // A name this CLI does not know is whatever the user typed, so it is reported
 // as unknown rather than sent verbatim.
-const getKnownCommand = (command: string): ReportedCommand => KNOWN_COMMANDS.has(command) ? command as ReportedCommand : 'unknown'
+const getKnownCommand = (command: string): ReportedCommand => isKnownCommand(command) ? command : 'unknown'
 
 export interface ReportedInvocation {
   command: ReportedCommand | undefined

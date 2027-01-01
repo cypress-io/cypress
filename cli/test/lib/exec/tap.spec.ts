@@ -11,8 +11,9 @@ import type { TapConnection } from '../../../lib/tap/tap-connection'
 import { withResolvedAutFrame } from '../../../lib/tap/aut/frame'
 import type { AutFrame } from '../../../lib/tap/aut/frame'
 import { buildTapSchema, TAP_ERROR_COPY, SessionNotFoundTapError } from '@packages/cypress-sessions'
-import type { TapExecResult, TapSchema } from '@packages/cypress-sessions'
+import type { PinnedView, TapExecResult, TapNetworkInfo, TapReporterCommand, TapSchema } from '@packages/cypress-sessions'
 import tap from '../../../lib/exec/tap'
+import type { TapRunState } from '../../../lib/tap/types'
 import util from '../../../lib/util'
 import { mockResolved, mockConnection, readySession, resetTapMocks, schema, tapError } from './tap-fixtures'
 
@@ -41,6 +42,55 @@ vi.mock('../../../lib/cypress-sessions', async (importActual) => {
 vi.mock('../../../lib/tap/aut/frame', async (importActual) => {
   return { ...await importActual<typeof import('../../../lib/tap/aut/frame')>(), withResolvedAutFrame: vi.fn() }
 })
+
+// Every field is required here, so one added to the contract has to be added below too.
+const everyField: Required<TapRunState> & { pinned: Required<PinnedView> & { command: Required<TapReporterCommand> & { network: Required<TapNetworkInfo> } } } = {
+  spec: 'cypress/e2e/login.cy.ts',
+  totalSpecs: 3,
+  state: 'failed',
+  startedAt: '2026-07-29T10:15:00.000Z',
+  totalTests: 4,
+  results: { passed: 3, failed: 1, pending: 0, skipped: 0 },
+  error: 'Error: Webpack Compilation Error',
+  pinned: {
+    test: 'r3',
+    at: { index: 2, total: 2, name: 'after' },
+    hookName: 'before each',
+    command: {
+      id: '1',
+      name: 'request',
+      displayName: 'xhr',
+      message: 'GET 200 /api/users',
+      state: 'passed',
+      type: 'parent',
+      hookId: 'h2',
+      event: true,
+      group: '1',
+      groupLevel: 1,
+      aliases: ['users'],
+      aliasType: 'route',
+      referencedAliases: ['login'],
+      network: { method: 'GET', url: '/api/users', indicator: 'successful', status: 200, stubbed: true, numResponses: 2, alias: 'users' },
+      cleanedUp: true,
+    },
+  },
+}
+
+// `{ at: { index: 2 } }` gives `['at']` and `['at', 'index']`
+const pathsIn = (value: object): string[][] => {
+  return Object.entries(value).flatMap(([key, field]) => {
+    return [[key], ...(field && typeof field === 'object' ? pathsIn(field).map((path) => [key, ...path]) : [])]
+  })
+}
+
+const replaceAt = (value: object, [key, ...rest]: string[], replacement: unknown): object => {
+  const fields = new Map<string, unknown>(Object.entries(value))
+  const field = fields.get(key)
+
+  fields.set(key, rest.length && field && typeof field === 'object' ? replaceAt(field, rest, replacement) : replacement)
+
+  return Array.isArray(value) ? [...fields.values()] : Object.fromEntries(fields)
+}
 
 describe('lib/exec/tap', () => {
   beforeEach(() => {
@@ -122,6 +172,16 @@ describe('lib/exec/tap', () => {
       routes: [],
       commands: [{ id: 'log-1', name: 'visit', message: '/', state: 'passed', type: 'parent', hookId: 'r2' }],
     }
+
+    it('prints the raw JSON when a detail of the result has a shape its view cannot draw', async () => {
+      const result = { ...reporterView, agents: [{ type: 'spy-1', aliases: 'onSave' }] }
+
+      mockConnection(reporterSchema, { result })
+
+      expect(await tap.start(['reporter', '--test', 'r2'], {})).toBe(0)
+      expect(JSON.parse(logger.print())).toEqual(result)
+      expect(vi.mocked(console.error)).not.toHaveBeenCalled()
+    })
 
     it('prints a command’s human-readable rendering by default when it defines one', async () => {
       const call = mockConnection(reporterSchema, { result: reporterView })
@@ -888,6 +948,96 @@ describe('lib/exec/tap', () => {
       expect(JSON.parse(logger.print()).startedAt).toBe(null)
     })
 
+    describe('when the session runs a Cypress version that reports its run differently', () => {
+      const runState = { spec: 'cypress/e2e/login.cy.ts', totalSpecs: 3, state: 'passed', startedAt: null }
+
+      it('shows the spec for a state it does not know, and names that state with --json', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, state: 'paused' } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(stripVTControlCharacters(logger.print())).toContain('● cypress/e2e/login.cy.ts')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'paused', spec: 'cypress/e2e/login.cy.ts' })
+      })
+
+      it('leaves out a pin it cannot read, and prints it as sent with --json', async () => {
+        const pinned = { test: 'r2', row: 3 }
+
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, pinned } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(logger.print()).toContain('cypress/e2e/login.cy.ts')
+        expect(logger.print()).not.toContain('PINNED')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'passed', pinned })
+      })
+
+      it('shows a start time sent as milliseconds, and prints it as sent with --json', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, startedAt: Date.parse('2026-07-29T10:15:00.000Z') } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(stripVTControlCharacters(logger.print())).toContain('✓ cypress/e2e/login.cy.ts  (started at ')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print()).startedAt).toBe(Date.parse('2026-07-29T10:15:00.000Z'))
+      })
+
+      it('shows the counts it was sent when others are missing', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, state: 'failed', results: { passed: 3, failed: 1 } } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(stripVTControlCharacters(logger.print())).toContain('✓ 3  ✖ 1  ○ --')
+      })
+
+      it('says there was an error it cannot read, and prints it as sent with --json', async () => {
+        const error = { message: 'Webpack Compilation Error' }
+
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: { ...runState, state: 'failed', error } } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(0)
+        expect(logger.print()).toContain('The session reported an error this version of Cypress can\'t read')
+
+        logger.reset()
+
+        expect(await tap.start(['status'], { json: true })).toBe(0)
+        expect(JSON.parse(logger.print())).toMatchObject({ status: 'failed', error })
+      })
+
+      // `spec` and `state` are left out because the status can't be read without them
+      it.each(pathsIn(everyField).filter(([field]) => field !== 'spec' && field !== 'state').map((path) => [path.join('.'), path] as const))('still reports the spec when %s has another shape', async (_name, path) => {
+        mockLiveResolved(liveSession())
+
+        for (const replacement of [null, undefined, 7, true, 'login', {}, [1]]) {
+          logger.reset()
+          mockConnection(schema, { result: replaceAt(everyField, path, replacement) } satisfies TapExecResult)
+
+          expect(await tap.start(['status'], {}), `sent as ${JSON.stringify(replacement)}`).toBe(0)
+          expect(logger.print()).toContain('cypress/e2e/login.cy.ts')
+        }
+      })
+
+      it('exits 1 when the answer is not a run state at all', async () => {
+        mockLiveResolved(liveSession())
+        mockConnection(schema, { result: 'passed' } satisfies TapExecResult)
+
+        expect(await tap.start(['status'], {})).toBe(1)
+        expect(logger.print()).toContain(TAP_ERROR_COPY.PROTOCOL_MISMATCH.description)
+      })
+    })
+
     it('asks the binding for run-state over the connection', async () => {
       mockLiveResolved(liveSession())
       const call = mockConnection(schema, { result: { spec: null, totalSpecs: 0 } } satisfies TapExecResult)
@@ -1364,6 +1514,40 @@ describe('lib/exec/tap', () => {
           startedAt: STARTED_AT,
           error: 'Error: Webpack Compilation Error',
           pluginsError: 'The plugins process exited unexpectedly',
+        })
+      })
+
+      describe('when the session runs a Cypress version that reports its run differently', () => {
+        const error = { message: 'Webpack Compilation Error' }
+
+        it('prints the run details as sent with --json, and none about the session', async () => {
+          mockLiveResolved(liveSession())
+          mockSessionGraphql()
+          mockConnection(schema, finished('failed', { error, totalTests: '4', totalSpecs: '3', pinned: { test: 'r2', row: 3 } }))
+
+          expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'], { json: true })).toBe(1)
+          expect(JSON.parse(logger.print())).toEqual({
+            spec: 'cypress/e2e/login.cy.ts',
+            status: 'failed',
+            startedAt: STARTED_AT,
+            totalTests: '4',
+            results: { passed: 3, failed: 1, pending: 0, skipped: 0 },
+            error,
+          })
+        })
+
+        it('shows the counts it was sent, and says there was an error it cannot read', async () => {
+          mockLiveResolved(liveSession())
+          mockSessionGraphql()
+          mockConnection(schema, finished('failed', { error, results: { passed: 3, failed: 1 } }))
+
+          expect(await tap.start(['run', 'cypress/e2e/login.cy.ts', '--wait'])).toBe(1)
+
+          const output = stripVTControlCharacters(logger.print())
+
+          expect(output).toContain('✓ 3  ✖ 1  ○ --')
+          expect(output).toContain('The session reported an error this version of Cypress can\'t read')
+          expect(output).not.toContain('[object Object]')
         })
       })
 

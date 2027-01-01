@@ -5,7 +5,7 @@ import { isTapError, resolveSession } from '../cypress-sessions'
 import { withTapConnection, throwTapError, validateExecResult } from '../tap/tap-connection'
 import type { TapConnection } from '../tap/tap-connection'
 import { buildTapProgram, buildNativeProgram } from '../tap/build-program'
-import { renderOutcome, renderSchemaHelp, renderStaticHelp, renderNativeHelp, renderTapFailure, helpFor } from '../tap/output'
+import { renderSessionOutcome, renderSchemaHelp, renderStaticHelp, renderNativeHelp, renderTapFailure, helpFor } from '../tap/output'
 import { tapCliCommands } from '../tap/commands'
 import { beginTapTrace, noteTapCommand, noteTapFailure, reportTapTrace } from '../tap/events'
 import { reportedInvocation } from '../tap/reported-invocation'
@@ -113,7 +113,7 @@ const execCommand = async (connection: TapConnection, command: string, commandAr
     return await renderTapFailure(outcome.error, help)
   }
 
-  renderOutcome(command, outcome.result, json, commandOptions)
+  renderSessionOutcome(command, outcome.result, json, commandOptions)
 
   return 0
 }

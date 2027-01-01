@@ -6,11 +6,12 @@ import { renderWaiting } from '../render/run'
 import logger from '../../logger'
 import { defineNativeCommand } from './definition'
 import type { TapErrorCode, LiveSessionState } from '@packages/cypress-sessions'
-import type { TapCliOptions, TapRunState } from '../types'
+import type { TapCliOptions, TapRunCounts } from '../types'
 import { posixify } from '../../util'
 import { parsePositiveInt } from '../utils'
 import { waitForRun } from '../wait-for-run'
 import type { WaitedRun } from '../wait-for-run'
+import { withUnreadable } from '../session-results'
 
 /**
  * What `cypress tap run` returns: the spec once it is requested, or with `--wait`, its
@@ -29,7 +30,7 @@ export interface TapRunResult {
   /** With `--wait`, the number of tests the spec declares. */
   totalTests?: number
   /** With `--wait`, the per-outcome test counts. */
-  results?: TapRunState['results']
+  results?: TapRunCounts
   /** With `--wait`, why the spec could not run, when it failed to build or threw while loading. */
   error?: string
   /**
@@ -64,8 +65,11 @@ const pluginsErrorOf = (session: LiveSessionState) => {
   return session.pluginsError ? { pluginsError: session.pluginsError.message } : {}
 }
 
-const waitedResult = ({ runState, session }: WaitedRun, spec: string): TapRunResult => {
-  return {
+const waitedResult = ({ runState, unreadable, session }: WaitedRun, spec: string, json: boolean | undefined): TapRunResult => {
+  // `run` reports the run alone, not the session's spec count or its pin
+  const { totalSpecs: _totalSpecs, pinned: _pinned, ...runDetails } = unreadable
+
+  const result: TapRunResult = {
     spec,
     status: runState.state,
     startedAt: runState.startedAt ?? null,
@@ -74,6 +78,8 @@ const waitedResult = ({ runState, session }: WaitedRun, spec: string): TapRunRes
     ...(runState.error ? { error: runState.error } : {}),
     ...pluginsErrorOf(session),
   }
+
+  return withUnreadable(result, runDetails, json)
 }
 
 // The options are read before a session is resolved, so a value this command
@@ -116,7 +122,7 @@ const runSpec = async (options: TapCliOptions, args: { spec: string }, commandOp
         callTimeoutMs: options.timeout,
       })
 
-      renderOutcome('run', waitedResult(waited, spec), options.json)
+      renderOutcome('run', waitedResult(waited, spec, options.json), options.json)
 
       return waited.runState.state === 'passed' ? 0 : 1
     }

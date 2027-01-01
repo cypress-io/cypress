@@ -5,14 +5,14 @@ import { pinnedBlock } from './pinned'
 
 // The lifecycle phase's dot and tint: a filled green/red check for a finished
 // run, indigo while running, a muted ring for the pre-run "coming up" stages.
-const PHASE = {
+const PHASE: Partial<Record<string, { icon: string, tint: (text: string) => string }>> = {
   passed: { icon: stateBadge.passed.icon, tint: color.pass },
   failed: { icon: stateBadge.failed.icon, tint: color.fail },
   error: { icon: color.fail('●'), tint: color.fail },
   running: { icon: color.pending('●'), tint: color.pending },
-} as const
+}
 
-const phaseOf = (status: string) => PHASE[status as keyof typeof PHASE] ?? { icon: color.muted('●'), tint: color.muted }
+const phaseOf = (status: string) => PHASE[status] ?? { icon: color.muted('●'), tint: color.muted }
 
 // Where the session is: the selected spec led by its phase icon and trailed by
 // the run's start time, or — before a spec is selected — the phase on its own.
