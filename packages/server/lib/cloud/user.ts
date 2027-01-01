@@ -4,7 +4,7 @@ import { cache } from '../cache'
 import type { CachedUser } from '@packages/types'
 
 const cloudUser = {
-  get (): Promise<CachedUser> {
+  get (): Promise<Partial<CachedUser>> {
     return cache.getUser()
   },
 

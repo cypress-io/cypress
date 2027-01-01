@@ -5,6 +5,19 @@ import exception from '../../../lib/cloud/exception'
 import * as system from '../../../lib/util/system'
 import pkg from '@packages/root'
 
+const SYSTEM_INFO: Awaited<ReturnType<typeof system.info>> = {
+  osName: 'linux',
+  osVersion: 'Ubuntu - 24.04.5 LTS',
+  osCpus: [
+    {
+      model: 'Intel(R) Xeon(R) Processor @ 2.10GHz',
+      speed: 0,
+      times: { user: 5320, nice: 0, sys: 760, idle: 109370, irq: 0 },
+    },
+  ],
+  osMemory: { free: 16316223488, total: 16868573184 },
+}
+
 describe('lib/cloud/exceptions', () => {
   const originalVersion = pkg.version
 
@@ -15,7 +28,7 @@ describe('lib/cloud/exceptions', () => {
 
   describe('.getAuthToken', () => {
     it('returns authToken from cache', () => {
-      vi.spyOn(user, 'get').mockResolvedValue({ authToken: 'auth-token-123' })
+      vi.spyOn(user, 'get').mockResolvedValue({ authToken: 'auth-token-123', name: 'Jane Doe', email: 'jane.doe@example.com' })
 
       return exception.getAuthToken().then((authToken) => {
         expect(authToken).toBe('auth-token-123')
@@ -146,9 +159,7 @@ at bar <stripped-path>bar.js:92\
       err = new Error()
       pkg.version = '0.1.2'
 
-      vi.spyOn(system, 'info').mockResolvedValue({
-        system: 'info',
-      })
+      vi.spyOn(system, 'info').mockResolvedValue(SYSTEM_INFO)
     })
 
     it('sets err', () => {
@@ -165,18 +176,19 @@ at bar <stripped-path>bar.js:92\
 
     it('sets system info', () => {
       return exception.getBody(err).then((body) => {
-        expect(body.system).toBe('info')
+        expect(body).toMatchObject(SYSTEM_INFO)
       })
     })
   })
 
   describe('.create', () => {
+    const crashError = new Error('socket hang up')
     let env
 
     beforeEach(() => {
       env = process.env['CYPRESS_INTERNAL_ENV']
 
-      vi.spyOn(api, 'createCrashReport').mockImplementation(() => undefined)
+      vi.spyOn(api, 'createCrashReport').mockResolvedValue(undefined)
     })
 
     afterEach(() => {
@@ -193,7 +205,7 @@ at bar <stripped-path>bar.js:92\
       })
 
       it('immediately resolves', () => {
-        return exception.create()
+        return exception.create(crashError)
         .then(() => {
           expect(api.createCrashReport).not.toHaveBeenCalled()
         })
@@ -214,7 +226,7 @@ at bar <stripped-path>bar.js:92\
       })
 
       it('immediately resolves', () => {
-        return exception.create()
+        return exception.create(crashError)
         .then(() => {
           expect(api.createCrashReport).not.toHaveBeenCalled()
         })
@@ -227,7 +239,7 @@ at bar <stripped-path>bar.js:92\
       })
 
       it('immediately resolves', () => {
-        return exception.create()
+        return exception.create(crashError)
         .then(() => {
           expect(api.createCrashReport).not.toHaveBeenCalled()
         })
@@ -245,6 +257,7 @@ at bar <stripped-path>bar.js:92\
         vi.spyOn(exception, 'getBody').mockResolvedValue({
           err,
           version: '0.1.2',
+          ...SYSTEM_INFO,
         })
 
         vi.spyOn(exception, 'getAuthToken').mockResolvedValue('auth-token-123')
@@ -253,10 +266,11 @@ at bar <stripped-path>bar.js:92\
       it('sends body + authToken to api.createCrashReport', () => {
         vi.mocked(api.createCrashReport).mockResolvedValue(undefined)
 
-        return exception.create().then(() => {
+        return exception.create(crashError).then(() => {
           const body = {
             err,
             version: '0.1.2',
+            ...SYSTEM_INFO,
           }
 
           expect(api.createCrashReport).toHaveBeenCalledWith(body, 'auth-token-123')
@@ -285,13 +299,12 @@ at bar <stripped-path>bar.js:92\
     })
 
     it('handles circular reference objects safely without throwing', () => {
-      // Create an object with circular reference
-      const circularError = {
+      const circularError: { message: string, code: string, self?: unknown } = {
         message: 'Circular reference error',
         code: 'CIRCULAR_ERROR',
       }
 
-      circularError.self = circularError // Create circular reference
+      circularError.self = circularError
 
       const result = exception.safeErrorSerialize(circularError)
 
@@ -303,14 +316,10 @@ at bar <stripped-path>bar.js:92\
     })
 
     it('handles Error objects correctly', () => {
-      const error = new Error('test error')
-
-      error.code = 'TEST_CODE'
-      error.errno = 123
+      const error = Object.assign(new Error('test error'), { code: 'TEST_CODE', errno: 123 })
 
       const result = exception.safeErrorSerialize(error)
 
-      // serializeError should preserve Error properties
       const parsed = JSON.parse(result)
 
       expect(parsed.message).toBe('test error')
@@ -331,7 +340,6 @@ at bar <stripped-path>bar.js:92\
     })
 
     it('provides fallback for non-serializable objects', () => {
-      // Create an object that might cause issues
       const problematicObject = {
         get value () {
           throw new Error('Cannot access value')

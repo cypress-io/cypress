@@ -35,7 +35,6 @@ import { isNonRetriableCertErrorCode } from '../network/non_retriable_cert_error
 import { filterRuntimeConfigForRecording } from '../../config'
 import type { CloudWorkerDetails } from '../../modes/run-workers'
 
-// Import cloud validation types for better type safety
 import type {
   PostRunRequest_v3Type as CreateRunRequestType,
   PostRunResponse_v3Type as CreateRunResponseType,
@@ -48,7 +47,7 @@ import type {
   PutInstanceStdoutRequest_v1Type as UpdateInstanceStdoutRequestType,
 } from '../../validations/cloudValidations'
 
-// Define response type for putInstanceArtifacts (returns z.ZodAny with resExample: {})
+// cloudValidations declares this response as z.ZodAny, so it has no narrower type
 type PutInstanceArtifactsResponseType = any
 const debug = debugModule('cypress:server:cloud:api')
 const debugProtocol = debugModule('cypress:server:protocol')
@@ -133,8 +132,6 @@ const rp = request.defaults((params, callback) => {
   )
 
   return Bluebird.try(async () => {
-    // If we're encrypting the request, we generate the JWE
-    // and set it to the JSON body for the request
     if (params.encrypt === true || params.encrypt === 'always') {
       const { secretKey, jwe } = await enc.encryptRequest(params)
 
@@ -146,18 +143,13 @@ const rp = request.defaults((params, callback) => {
           throw new RequestErrors.StatusCodeError(response.statusCode, message, this, responseBody)
         }
 
-        // response is valid and we are encrypting
         if (response.headers['x-cypress-encrypted'] || params.encrypt === 'always') {
           let decryptedBody
 
           try {
             decryptedBody = await enc.decryptResponse(body, secretKey)
           } catch (e) {
-            // we failed decrypting the response...
-
-            // if status code is >=500 or 404 remove body
             if (statusCode >= 500 || statusCode === 404) {
-              // remove server responses and replace with basic status code text
               throwStatusCodeErrWithResp(getText(statusCode), body)
             }
 
@@ -258,8 +250,6 @@ const tagError = function (err) {
   throw err
 }
 
-// retry on timeouts, 5xx errors, or any error without a status code
-// including decryption errors
 const isRetriableError = (err) => {
   if (err instanceof DecryptionError) {
     return false
@@ -284,7 +274,6 @@ function noProxyPreflightTimeout (): number {
   }
 }
 
-// Use cloud validation types for better type safety
 type CreateRunOptions = CreateRunRequestType & {
   projectRoot: string
   project: ProjectBase
@@ -292,7 +281,6 @@ type CreateRunOptions = CreateRunRequestType & {
   workers?: CloudWorkerDetails
 }
 
-// Use cloud validation types for better type safety
 type CreateRunResponse = CreateRunResponseType
 
 export type ArtifactMetadata = {
@@ -351,7 +339,7 @@ let recordRoutes = apiRoutes
 export default {
   rp,
 
-  // For internal testing
+  // Lets specs set the preflight result without sending a preflight request
   setPreflightResult (toSet: any): void {
     preflightResult = {
       ...preflightResult,
@@ -423,7 +411,6 @@ export default {
           },
         })
         .then((result) => {
-          // Tack on any preflight warnings prior to run warnings
           if (warnings) {
             result.warnings = warnings.concat(result.warnings ?? [])
           }
@@ -595,7 +582,7 @@ export default {
     })
   },
 
-  createCrashReport (body: any, authToken: string, timeout = 3000): Bluebird<any> {
+  createCrashReport (body: any, authToken: string | undefined, timeout = 3000): Bluebird<any> {
     return rp.post({
       url: apiRoutes.exceptions(),
       json: true,

@@ -19,7 +19,6 @@ const exception = {
     }
 
     try {
-      // Use serialize-error package to handle complex error objects safely
       const serialized = serializeError(error)
 
       const result = JSON.stringify(serialized)
@@ -31,12 +30,11 @@ const exception = {
 
       return result
     } catch (e) {
-      // If even serialize-error fails, use a generic fallback
       return `[Non-serializable object: ${error?.constructor?.name || 'Object'}]`
     }
   },
 
-  getErr (err: Error) {
+  getErr (err: Partial<Pick<Error, 'name' | 'message' | 'stack'>>) {
     return {
       name: stripPath(err.name),
       message: stripPath(err.message),
@@ -77,7 +75,7 @@ const exception = {
 
       await api.createCrashReport(body, authToken)
     } catch (_err) {
-      // nothing to do
+      // Callers report from their own catch blocks, so a failed report must not replace their error
     }
   },
 }
