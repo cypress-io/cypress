@@ -9,6 +9,7 @@ debugInstance.log = console.info.bind(console)
 interface SuiteStackItem {
   name: string
   tags?: string[]
+  filtered?: boolean
 }
 
 // function is intended to be called from the support file
@@ -133,6 +134,10 @@ export function register (): void {
       return
     }
 
+    suiteStack.forEach((item) => {
+      item.filtered = true
+    })
+
     return _it.skip(name, options, callback)
   }
 
@@ -164,16 +169,23 @@ export function register (): void {
       configTags = [configTags]
     }
 
-    if (!configTags || !configTags.length) {
-      _describe(name, options, callback)
-      suiteStack.pop()
-
-      return
+    if (configTags && configTags.length) {
+      stackItem.tags = configTags
     }
 
-    stackItem.tags = configTags
-    _describe(name, options, callback)
+    const suite = _describe(name, options, callback)
+
     suiteStack.pop()
+
+    // Filtered tests are registered as pending, and mocha still runs the hooks
+    // of a suite that only has pending tests. Mark a suite pending, like
+    // describe.skip, once grep has filtered out everything it would run, so its
+    // before/after hooks are skipped too.
+    if (stackItem.filtered && suite && hasNothingToRun(suite)) {
+      suite.pending = true
+    }
+
+    return suite
   }
 
   // eslint-disable-next-line no-global-assign -- @cypress/grep filters tests by replacing the global context alias
@@ -197,6 +209,10 @@ export function register (): void {
     // @ts-expect-error - is missing each on Mocha.Suite type
     describe.each = _describe.each
   }
+}
+
+function hasNothingToRun (suite: Mocha.Suite): boolean {
+  return suite.tests.every((test) => test.isPending()) && suite.suites.every((child) => child.isPending())
 }
 
 function restartTests (): void {
