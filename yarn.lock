@@ -2564,6 +2564,15 @@
   resolved "https://registry.yarnpkg.com/@cypress-design/details-animation/-/details-animation-1.0.1.tgz#6ff5d7d08f559f2ff7e6ab2b3cccef7c7d851786"
   integrity sha512-gFLrIQhAaNoi+4FV3O5RY/KpfYyYpXSJgIB5AfnTP/wL2/Bvbg5A3qT1wufQUDqfJm5dQxbobCvaUqJqJuw2jw==
 
+"@cypress-design/eslint-plugin@^0.4.0":
+  version "0.4.0"
+  resolved "https://registry.yarnpkg.com/@cypress-design/eslint-plugin/-/eslint-plugin-0.4.0.tgz#a5fbebbc2e09d4cf9eba39602bad363ed5ccaffa"
+  integrity sha512-XQCY23uc/1kAjtL6NgbkgoE4515dLrp1DPp0eHKrBPa04pp7s+3eeBI2y/PKjq+T9lzOMfnjtp1DaQVGKP2xkQ==
+  dependencies:
+    eslint-module-utils "^2.8.1"
+    minimatch "^9.0.4"
+    requireindex "^1.2.0"
+
 "@cypress-design/icon-registry@^1.0.0", "@cypress-design/icon-registry@^1.33.0", "@cypress-design/icon-registry@^1.5.1":
   version "1.37.0"
   resolved "https://registry.yarnpkg.com/@cypress-design/icon-registry/-/icon-registry-1.37.0.tgz#372a1d226093c798e83ecffa72ed368dc5807bfd"
@@ -16140,6 +16149,13 @@ eslint-json-compat-utils@^0.2.3:
   dependencies:
     esquery "^1.6.0"
 
+eslint-module-utils@^2.8.1:
+  version "2.14.0"
+  resolved "https://registry.yarnpkg.com/eslint-module-utils/-/eslint-module-utils-2.14.0.tgz#611f8e1c6ceb29a93eb949e1cc670b8287764819"
+  integrity sha512-W2WCRZ9Dqntd+2u8jJcVMV2PKulc6RdLgUUoh/yQr3uB6lo/ZOeGx11sv60/8S4QFFKNslAlWhr9u0Ef7ZW6Ig==
+  dependencies:
+    debug "^3.2.7"
+
 eslint-plugin-chai-friendly@^1.2.1:
   version "1.2.1"
   resolved "https://registry.yarnpkg.com/eslint-plugin-chai-friendly/-/eslint-plugin-chai-friendly-1.2.1.tgz#141392762aa8626ac3d25780a502e625ce74922b"
@@ -27503,6 +27519,11 @@ require-main-filename@^2.0.0:
   version "2.0.0"
   resolved "https://registry.yarnpkg.com/require-main-filename/-/require-main-filename-2.0.0.tgz#d0b329ecc7cc0f61649f62215be69af54aa8989b"
   integrity sha512-NKN5kMDylKuldxYLSUfrbo5Tuzh4hd+2E8NPPX02mZtn1VuREQToYe/ZdlJy+J3uCpfaiGF05e7B8W0iXbQHmg==
+
+requireindex@^1.2.0:
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/requireindex/-/requireindex-1.2.0.tgz#3463cdb22ee151902635aa6c9535d4de9c2ef1ef"
+  integrity sha512-L9jEkOi3ASd9PYit2cwRfyppc9NoABujTP8/5gFcbERmo5jUoAKovIC3fsF17pkTnGsrByysqX+Kxd2OTNI1ww==
 
 requires-port@^1.0.0:
   version "1.0.0"
