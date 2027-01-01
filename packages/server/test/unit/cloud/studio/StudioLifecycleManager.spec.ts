@@ -104,7 +104,6 @@ requireCjs.cache[routesPath] = {
   exports: { ...actualRoutes, apiUrl: 'http://localhost:1234/' },
 } as NodeModule
 
-// Helper to wait for next tick in event loop
 const nextTick = () => new Promise((resolve) => process.nextTick(resolve))
 
 const debugData = { filePreprocessorHandlerText: 'handler text' }
@@ -796,7 +795,6 @@ describe('StudioLifecycleManager', () => {
       expect(listener1).toHaveBeenCalledWith(mockStudioManager)
       expect(listener2).toHaveBeenCalledWith(mockStudioManager)
 
-      // Listeners should be cleared after successful initialization
       // @ts-expect-error - accessing private property
       expect(studioLifecycleManager.listeners.length).toBe(0)
     })
@@ -812,13 +810,12 @@ describe('StudioLifecycleManager', () => {
     })
 
     it('updates status and emits events when status changes', async () => {
-      // Setup the context to test status updates
+      // updateStatus only emits a status change once ctx is set
       // @ts-expect-error - accessing private property
       studioLifecycleManager.ctx = mockCtx
 
       studioLifecycleManager.updateStatus('INITIALIZING')
 
-      // Wait for nextTick to process
       await nextTick()
 
       expect(studioStatusChangeEmitterStub).toHaveBeenCalledOnce()
@@ -862,7 +859,6 @@ describe('StudioLifecycleManager', () => {
         ctx: mockCtx,
       })
 
-      // Should set INITIALIZING status immediately
       expect(statusChangesSpy).toHaveBeenCalledWith('INITIALIZING')
 
       const studioReadyPromise = new Promise((resolve) => {
@@ -1028,7 +1024,6 @@ describe('StudioLifecycleManager', () => {
 
   describe('retry', () => {
     it('clears state and re-initializes studio manager', async () => {
-      // Cloud studio is enabled
       studioManagerSetupStub.mockImplementation((args) => {
         mockStudioManager.status = 'ENABLED'
 
@@ -1041,7 +1036,6 @@ describe('StudioLifecycleManager', () => {
 
       ensureStudioBundleStub.mockResolvedValue({ manifest: mockManifest, studioPath: path.join(os.tmpdir(), 'cypress', 'studio', 'abc') })
 
-      // First initialize with some state
       await studioLifecycleManager.initializeStudioManager({
         cloudDataSource: mockCloudDataSource,
         ctx: mockCtx,
@@ -1056,7 +1050,6 @@ describe('StudioLifecycleManager', () => {
         })
       })
 
-      // Initial state
       expect(studioLifecycleManager.getCurrentStatus()).toBe('ENABLED')
       expect(studioLifecycleManager.isStudioReady()).toBe(true)
 
@@ -1068,17 +1061,14 @@ describe('StudioLifecycleManager', () => {
       expect(studioLifecycleManager.getCurrentStatus()).toBe('INITIALIZING')
       expect(studioLifecycleManager.isStudioReady()).toBe(false)
 
-      // Wait for retry initialization to complete by waiting for the promise to resolve
       // @ts-expect-error - accessing private property
       const retryPromise = studioLifecycleManager.studioManagerPromise
 
       await retryPromise
 
-      // Verify retry worked
       expect(studioLifecycleManager.getCurrentStatus()).toBe('ENABLED')
       expect(studioLifecycleManager.isStudioReady()).toBe(true)
 
-      // Verify initialization was called again (should be initial + 1 more for retry)
       expect(postStudioSessionStub.mock.calls.length).toBe(initialCallCount + 1)
       expect(studioManagerSetupStub.mock.calls.length).toBe(initialCallCount + 1)
       expect(ensureStudioBundleStub.mock.calls.length).toBe(initialCallCount + 1)
@@ -1101,7 +1091,6 @@ describe('StudioLifecycleManager', () => {
       // Call retry without ctx
       await studioLifecycleManager.retry()
 
-      // Should not have updated status
       expect(statusChangesSpy).not.toHaveBeenCalled()
     })
 
@@ -1112,7 +1101,6 @@ describe('StudioLifecycleManager', () => {
 
       ensureStudioBundleStub.mockResolvedValue({ manifest: mockManifest, studioPath: path.join(os.tmpdir(), 'cypress', 'studio', 'abc') })
 
-      // Add some cached promises to the static map
       const dummyPromise = Promise.resolve({
         manifest: {
           'server/index.js': 'e1ed3dc8ba9eb8ece23914004b99ad97bba37e80a25d8b47c009e1e4948a6159',
@@ -1164,13 +1152,12 @@ describe('StudioLifecycleManager', () => {
     it('clears the local hash when using local studio path', async () => {
       process.env.CYPRESS_LOCAL_STUDIO_PATH = '/path/to/studio'
 
-      // Add some cached promises to the static map, including 'local' hash
       const dummyPromise = Promise.resolve()
 
       // @ts-expect-error - accessing private static property
       StudioLifecycleManager.hashLoadingMap.set('test-hash-1', dummyPromise)
       // @ts-expect-error - accessing private static property
-      StudioLifecycleManager.hashLoadingMap.set('local', dummyPromise) // This should be cleared
+      StudioLifecycleManager.hashLoadingMap.set('local', dummyPromise)
 
       // @ts-expect-error - accessing private static property
       expect(StudioLifecycleManager.hashLoadingMap.size).toBe(2)
