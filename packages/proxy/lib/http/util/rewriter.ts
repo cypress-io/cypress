@@ -84,12 +84,44 @@ function getHtmlToInject (opts: InjectionOpts & SecurityOpts) {
 // comments may close with `-->`, `--!>` or abruptly (`<!-->`, `<!--->`), an
 // unterminated comment blanks the rest of the document, and the content of
 // raw-text elements like <script> is left as is
+const htmlVoidElements = new Set([
+  'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr',
+])
+const svgHtmlIntegrationPoints = new Set(['foreignobject', 'desc', 'title'])
+const mathHtmlIntegrationPoints = new Set(['mi', 'mo', 'mn', 'ms', 'mtext'])
+
 const maskHtmlComments = (html: string) => {
   const masked: string[] = []
+  // Open elements that affect tokenizer state: SVG/MathML foreign content,
+  // HTML integration points inside it, and HTML content nested back in them.
+  const openTags: Array<{ name: string, ns: 'html' | 'svg' | 'math', integration: boolean }> = []
   let i = 0
   let inTag = false
   let quote = ''
   let rawTextCloseRe: RegExp | undefined
+  let tagName = ''
+  let tagStart = 0
+  let tagClosing = false
+
+  const contentNs = () => {
+    const top = openTags[openTags.length - 1]
+
+    if (!top || top.integration) {
+      return 'html'
+    }
+
+    return top.ns
+  }
+
+  const closeTag = (name: string) => {
+    for (let n = openTags.length - 1; n >= 0; n--) {
+      if (openTags[n].name === name) {
+        openTags.length = n
+
+        return
+      }
+    }
+  }
 
   while (i < html.length) {
     const ch = html[i]
@@ -103,6 +135,38 @@ const maskHtmlComments = (html: string) => {
         quote = ch
       } else if (ch === '>') {
         inTag = false
+        const selfClosing = /\/\s*>$/.test(html.slice(tagStart, i + 1))
+
+        if (tagClosing) {
+          if (tagName) {
+            closeTag(tagName)
+          }
+        } else if (tagName) {
+          const context = contentNs()
+          let ns = context
+
+          if (context === 'html' && (tagName === 'svg' || tagName === 'math')) {
+            ns = tagName
+          }
+
+          const integration = (ns === 'svg' && svgHtmlIntegrationPoints.has(tagName))
+            || (ns === 'math' && mathHtmlIntegrationPoints.has(tagName))
+
+          // In foreign content these elements are ordinary elements, not
+          // raw-text elements: their comments are real comments and a
+          // self-closing tag really closes. In HTML their content is raw
+          // text and the slash on a non-void tag is ignored.
+          if (context === 'html' && rawTextCloseRes.has(tagName)) {
+            rawTextCloseRe = rawTextCloseRes.get(tagName)
+          }
+
+          const isVoid = ns === 'html' && htmlVoidElements.has(tagName)
+          const closesItself = selfClosing && ns !== 'html'
+
+          if (!isVoid && !closesItself) {
+            openTags.push({ name: tagName, ns, integration })
+          }
+        }
       }
 
       masked.push(ch)
@@ -143,8 +207,12 @@ const maskHtmlComments = (html: string) => {
 
     if (ch === '<' && /[a-z!/?]/i.test(html[i + 1] || '')) {
       inTag = true
-      tagNameRe.lastIndex = i + 1
-      rawTextCloseRe = rawTextCloseRes.get(tagNameRe.exec(html)?.[0].toLowerCase() ?? '')
+      quote = ''
+      tagStart = i
+      tagClosing = html[i + 1] === '/'
+      tagNameRe.lastIndex = i + (tagClosing ? 2 : 1)
+      tagName = (tagNameRe.exec(html)?.[0] ?? '').toLowerCase()
+      rawTextCloseRe = undefined
     }
 
     masked.push(ch)

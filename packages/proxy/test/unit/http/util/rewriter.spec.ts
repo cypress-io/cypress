@@ -290,5 +290,37 @@ describe('http/util/rewriter', () => {
 
       expect(result).toContain('<head> <script')
     })
+    it('does not inject into a comment inside an SVG title', async () => {
+      const html = '<html><svg><title><!-- <body> --></title></svg><body id="real"></body></html>'
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).toContain('<!-- <body> -->')
+      expect(result).toContain('</head> <body id="real">')
+    })
+
+    it('does not inject into a comment after a self-closing SVG style tag', async () => {
+      const html = '<html><svg><style/></svg><!-- <body> --><body id="real"></body></html>'
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).toContain('<!-- <body> -->')
+      expect(result).toContain('</head> <body id="real">')
+    })
+
+    it('masks comments inside MathML foreign content', async () => {
+      const html = '<html><math><mi><!-- <body> --></mi></math><body id="real"></body></html>'
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).toContain('<!-- <body> -->')
+      expect(result).toContain('</head> <body id="real">')
+    })
+
+    it('parses HTML nested inside SVG foreignObject as HTML again', async () => {
+      const html = '<html><svg><foreignObject><script>var marker = "<!--"</script></foreignObject></svg><!-- <body> --><body id="real"></body></html>'
+      const result = await rewriter.html(html, bootstrapOpts)
+
+      expect(result).toContain('var marker = "<!--"')
+      expect(result).toContain('<!-- <body> -->')
+      expect(result).toContain('</head> <body id="real">')
+    })
   })
 })
