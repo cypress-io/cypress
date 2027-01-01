@@ -103,7 +103,7 @@ export const cache = {
     })
   },
 
-  getUser (): Promise<CachedUser> {
+  getUser (): Promise<Partial<CachedUser>> {
     return fileUtil.get('USER', {})
   },
 

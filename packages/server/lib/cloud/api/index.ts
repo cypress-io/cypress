@@ -595,7 +595,7 @@ export default {
     })
   },
 
-  createCrashReport (body: any, authToken: string, timeout = 3000): Bluebird<any> {
+  createCrashReport (body: any, authToken: string | undefined, timeout = 3000): Bluebird<any> {
     return rp.post({
       url: apiRoutes.exceptions(),
       json: true,

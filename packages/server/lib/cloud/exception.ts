@@ -36,7 +36,7 @@ const exception = {
     }
   },
 
-  getErr (err: Error) {
+  getErr (err: Partial<Pick<Error, 'name' | 'message' | 'stack'>>) {
     return {
       name: stripPath(err.name),
       message: stripPath(err.message),
