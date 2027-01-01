@@ -299,13 +299,12 @@ at bar <stripped-path>bar.js:92\
     })
 
     it('handles circular reference objects safely without throwing', () => {
-      // Create an object with circular reference
       const circularError: { message: string, code: string, self?: unknown } = {
         message: 'Circular reference error',
         code: 'CIRCULAR_ERROR',
       }
 
-      circularError.self = circularError // Create circular reference
+      circularError.self = circularError
 
       const result = exception.safeErrorSerialize(circularError)
 
@@ -321,7 +320,6 @@ at bar <stripped-path>bar.js:92\
 
       const result = exception.safeErrorSerialize(error)
 
-      // serializeError should preserve Error properties
       const parsed = JSON.parse(result)
 
       expect(parsed.message).toBe('test error')
@@ -342,7 +340,6 @@ at bar <stripped-path>bar.js:92\
     })
 
     it('provides fallback for non-serializable objects', () => {
-      // Create an object that might cause issues
       const problematicObject = {
         get value () {
           throw new Error('Cannot access value')

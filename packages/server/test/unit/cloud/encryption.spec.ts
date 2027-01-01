@@ -100,10 +100,9 @@ describe('encryption', () => {
     expect(roundtripResponse).toStrictEqual(RESPONSE_BODY)
   })
 
-  // Regression: jose's default inflateRaw caps decompressed payloads at ~250KB,
-  // which caused large cy.prompt /plan responses to fail with
-  // "DecryptionError: decryption operation failed". decryptResponse must pass
-  // DecryptOptions with a higher maxOutputLength to match the server-side limit.
+  // jose inflates at most 250,000 bytes by default, so decryptResponse passes its
+  // own inflateRaw with a 5MB limit. Without it, large cy.prompt /plan responses
+  // fail with "DecryptionError: decryption operation failed".
   it('decrypts response payloads larger than the jose default inflate limit', async () => {
     const { jwe, secretKey } = await encryption.encryptRequest({
       body: TEST_BODY,
@@ -116,9 +115,7 @@ describe('encryption', () => {
     const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(encryptedKey, 'base64'))
     const unwrappedSecretKey = crypto.createSecretKey(unwrappedKey)
 
-    // Build a payload whose uncompressed JSON is larger than jose's ~250KB
-    // default but still well within our 5MB ceiling. Use random bytes per entry
-    // so the DEFLATE layer can't trivially compress it away.
+    // Inflates past jose's default limit but stays within the 5MB one
     const LARGE_RESPONSE = {
       items: Array.from({ length: 800 }, (_, i) => {
         return {
