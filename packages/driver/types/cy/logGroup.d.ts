@@ -1,7 +1,7 @@
 // The type declarations for Cypress Log Group & the corresponding configuration permutations
 declare namespace Cypress {
   declare namespace LogGroup {
-    type ApiCallback = (log: Cypress.Log) => Chainable<S> | null
+    type ApiCallback = (log: Cypress.Log) => unknown
     type LogGroup = (cypress: Cypress.Cypress, options: Partial<LogGroupConfig>, callback: LogGroupCallback) => Chainable<S>
 
     interface Config {
@@ -28,6 +28,9 @@ declare namespace Cypress {
       type?: Cypress.InternalLogConfig['type']
       // the default collapsed state of the group (i.e. if the group is open or closed by default)
       defaultCollapsedState?: DefaultLogCollapsedState
+      // set to false to keep the group pending until its last command has run,
+      // rather than ending it when the command that opened it finishes
+      autoEnd?: boolean
     }
   }
 }

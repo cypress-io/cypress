@@ -32,6 +32,10 @@ export default (Cypress, userOptions: Cypress.LogGroup.Config, fn: Cypress.LogGr
   const forwardYieldedSubject = () => {
     if (log) {
       log.endGroup()
+
+      if (!log.get('ended')) {
+        log.end()
+      }
     }
 
     return endLogGroupCmd.get('prev').get('subject')

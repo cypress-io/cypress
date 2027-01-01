@@ -24,6 +24,8 @@ import * as Files from './files'
 
 import * as Fixtures from './fixtures'
 
+import * as Group from './group'
+
 import Storage from './storage'
 
 import * as Location from './location'
@@ -70,6 +72,7 @@ export const allCommands = {
   Exec,
   Files,
   Fixtures,
+  Group,
   Storage,
   Location,
   Misc,

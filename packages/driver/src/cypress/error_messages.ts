@@ -801,6 +801,14 @@ export default {
   },
   group: {
     missing_fn: '`group` API must be called with a function.',
+    invalid_label: {
+      message: `${cmd('group')} must be passed a string as its first argument. You passed: \`{{label}}\``,
+      docsUrl: 'https://on.cypress.io/group',
+    },
+    invalid_fn: {
+      message: `${cmd('group')} must be passed a function as its last argument.`,
+      docsUrl: 'https://on.cypress.io/group',
+    },
   },
   hover: {
     not_implemented: {

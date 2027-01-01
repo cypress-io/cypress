@@ -711,6 +711,31 @@ cy.get('body').within(() => {
   })
 })
 
+// CypressGroupTests
+{
+  const signIn = cy.group('Sign in', () => {
+    cy.get('#email').type('avery.brooks@example.com')
+  })
+
+  signIn // $ExpectType Chainable<any>
+
+  const orderTotal = cy.group('Fetch the order total', () => {
+    return cy.wrap({ total: 42.5 }).its('total')
+  })
+
+  orderTotal // $ExpectType Chainable<number>
+
+  cy.group('Sign in', { collapsed: true, displayName: 'step', log: false, consoleProps: () => ({ Email: 'avery.brooks@example.com' }) }, () => {
+    cy.get('#email')
+  })
+
+  cy.group('Fetch the order', { collapsed: true }, () => cy.wrap('ord_7Hq2LmX9')) // $ExpectType Chainable<string>
+
+  cy.group(42, () => {}) // $ExpectError
+  cy.group('Sign in') // $ExpectError
+  cy.group('Sign in', { collapsed: 'yes' }, () => {}) // $ExpectError
+}
+
 cy
   .get('body')
   .then(() => {

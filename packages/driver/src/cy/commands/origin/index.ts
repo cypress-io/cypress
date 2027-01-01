@@ -99,7 +99,6 @@ export default (Commands, Cypress: InternalCypress.Cypress, cy: Cypress.cy, stat
 
           return consoleProps
         },
-        // @ts-expect-error - the log callback does not match ApiCallback. TODO: revisit once log-grouping has more implementations
       }, (_log) => {
         log = _log
       })

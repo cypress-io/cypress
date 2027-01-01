@@ -1798,6 +1798,24 @@ declare namespace Cypress {
     go(direction: HistoryDirection | number, options?: Partial<Loggable & Timeoutable>): Chainable<AUTWindow>
 
     /**
+     * Nest the Command Log entries of the commands in `fn` under a single
+     * collapsible entry labelled `label`. Yields the subject of the last
+     * command in `fn`.
+     *
+     * @see https://on.cypress.io/group
+     * @example
+     *    cy.group('Sign in as an admin', { collapsed: true }, () => {
+     *      cy.visit('/login')
+     *      cy.get('#email').type('avery.brooks@example.com')
+     *      cy.get('form').submit()
+     *    })
+     */
+    group<S>(label: string, fn: () => Chainable<S>): Chainable<S>
+    group(label: string, fn: () => void): Chainable
+    group<S>(label: string, options: Partial<GroupOptions>, fn: () => Chainable<S>): Chainable<S>
+    group(label: string, options: Partial<GroupOptions>, fn: () => void): Chainable
+
+    /**
      * Get the current URL hash of the page that is currently active.
      *
      * @see https://on.cypress.io/hash
@@ -3267,6 +3285,27 @@ declare namespace Cypress {
   interface CheckClearOptions extends Loggable, Timeoutable, ActionableOptions { }
 
   interface LogTimeoutOptions extends Loggable, Timeoutable { }
+
+  interface GroupOptions extends Loggable {
+    /**
+     * Whether the group starts collapsed in the Command Log. A collapsed group
+     * opens when a command inside it fails.
+     *
+     * @default false
+     */
+    collapsed: boolean
+    /**
+     * Replaces "group" as the label before the message in the Command Log,
+     * for example `'step'`.
+     *
+     * @default 'group'
+     */
+    displayName: string
+    /**
+     * Return an object that will be printed in the dev tools console when the group is clicked.
+     */
+    consoleProps(): ObjectLike
+  }
   /**
    * Object to change the default behavior of .click().
    */

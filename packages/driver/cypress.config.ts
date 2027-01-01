@@ -65,6 +65,7 @@ export const BOTH_DRIVER_SPECS = [
   'cypress/e2e/cy/experimental_driver.cy.ts',
   'cypress/e2e/cy/custom_command_subjects.cy.ts',
   'cypress/e2e/cy/custom_queries.cy.ts',
+  'cypress/e2e/commands/group.cy.ts',
 ]
 
 export default defineConfig({
