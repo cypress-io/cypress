@@ -19,7 +19,7 @@ src/
   designSystemConfig.ts `designSystemConfig(files)`: opt-in @cypress-design/eslint-plugin rules for React files, and `frontendDesignSystemConfig()`, the same rules for the files `frontendReactConfig()` covers
   eslint-plugin-mocha.d.ts
                         Ambient types for eslint-plugin-mocha, which `node` resolution can't find (see Dependency pins)
-  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue and .tsx components
+  frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue and .tsx components and per-function lodash imports in shipped code
   graphqlConfig.ts      `graphqlConfig()`: opt-in linting of `gql` templates against data-context's schema, for app, launchpad, frontend-shared and data-context. Requires graphqlBlocks on call
   graphqlBlocks.ts      The blocks and processors behind `graphqlConfig()`, built on @graphql-eslint/eslint-plugin. Never import it statically: that loads the plugin for every consumer
   jsonConfig.ts         Opt-in JSON linting (eslint-plugin-jsonc, eslint-plugin-package-json), including package.json ordering

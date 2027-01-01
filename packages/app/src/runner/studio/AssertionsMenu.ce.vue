@@ -64,7 +64,7 @@
 /* global JQuery -- the jQuery type from @types/jquery, which no-undef cannot see in a .vue file */
 import { createPopper } from '@popperjs/core'
 import AssertionType from './AssertionType.ce.vue'
-import _ from 'lodash'
+import compact from 'lodash/compact'
 import { nextTick, onMounted, ref } from 'vue'
 import { IconActionDeleteSmall, IconActionTap } from '@cypress-design/vue-icon'
 import type { PossibleAssertions, AddAssertion, AssertionArgs } from './types'
@@ -85,7 +85,7 @@ const onAddAssertion = ({ type, name, value }: {
 }) => {
   let args = [type, name, value]
 
-  args = _.compact(args)
+  args = compact(args)
   props.addAssertion(props.jqueryElement, ...args as AssertionArgs)
 }
 

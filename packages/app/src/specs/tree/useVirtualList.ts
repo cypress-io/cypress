@@ -2,7 +2,7 @@ import type { Ref, CSSProperties } from 'vue'
 import { watch, ref, computed, shallowRef } from 'vue'
 import type { MaybeRef } from '@vueuse/core'
 import { useElementSize } from '@vueuse/core'
-import { isEqual } from 'lodash'
+import isEqual from 'lodash/isEqual'
 
 export type UseVirtualListApi = ReturnType<typeof useVirtualList>['api']
 

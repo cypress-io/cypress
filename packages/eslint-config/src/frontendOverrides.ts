@@ -1,17 +1,28 @@
 /* Rule overrides shared by the Vue frontend packages: app, launchpad and frontend-shared */
 import type { InfiniteDepthConfigWithExtends } from 'typescript-eslint'
 
+// Vite can't tree-shake lodash's CommonJS entry, so one `import _ from 'lodash'`
+// or `import { isEqual } from 'lodash'` puts the whole library in the bundle
+const lodashPerMethodImports = {
+  name: 'lodash',
+  allowTypeImports: true,
+  message: 'Import each function from its own module, such as `lodash/isEqual`.',
+}
+
+const shippedCodeIgnores = ['**/*.cy.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/cypress/**']
+
 export const frontendOverrides = [
   {
     // Not `.ts`: modules like the urql client import browser-safe values from
     // data-context. Not specs or Cypress support files: they mount components
     // with its test stubs
     files: ['**/*.vue', '**/*.tsx'],
-    ignores: ['**/*.cy.tsx', '**/*.spec.tsx', '**/cypress/**'],
+    ignores: shippedCodeIgnores,
     rules: {
       // A later block that sets this rule replaces these options instead of
       // merging with them, so add new patterns here rather than in a consumer
       '@typescript-eslint/no-restricted-imports': ['error', {
+        paths: [lodashPerMethodImports],
         patterns: [
           {
             group: ['@packages/data-context', '@packages/data-context/*'],
@@ -19,6 +30,17 @@ export const frontendOverrides = [
             message: 'data-context is server-side; a component may only borrow its types.',
           },
         ],
+      }],
+    },
+  },
+  {
+    // Kept apart from the block above, whose data-context ban doesn't apply to `.ts`
+    // modules. Only `src/` ships: `script/` holds Node build scripts
+    files: ['src/**/*.ts'],
+    ignores: shippedCodeIgnores,
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', {
+        paths: [lodashPerMethodImports],
       }],
     },
   },

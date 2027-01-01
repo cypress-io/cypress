@@ -1,4 +1,6 @@
 // @ts-check
+import { readdirSync } from 'fs'
+import { createRequire } from 'module'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { defineConfig } from 'vite'
@@ -19,6 +21,16 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
 const base = './'
+
+// Components import lodash one function at a time (`lodash/isEqual`). The dev
+// server only finds the ones a route loaded on demand imports when that route
+// loads, and then reloads the page to optimize them, so list every public
+// function up front. A glob like `lodash/*` doesn't match: it yields
+// `lodash/isEqual.js`, which Vite treats as a different module.
+const lodashDir = path.dirname(createRequire(__filename).resolve('lodash/package.json'))
+const lodashFunctions = readdirSync(lodashDir)
+.filter((file) => /^[a-z]\w*\.js$/.test(file))
+.map((file) => `lodash/${file.slice(0, -'.js'.length)}`)
 
 const alias = [
   { find: '@cy/components', replacement: path.resolve(__dirname, './src/components') },
@@ -179,6 +191,13 @@ export const makeConfig = (config = {}, plugins = {}) => {
       'setImmediate': {},
     },
     ...packageConfig,
+    optimizeDeps: {
+      ...packageConfig.optimizeDeps,
+      include: [
+        ...lodashFunctions,
+        ...(packageConfig.optimizeDeps?.include ?? []),
+      ],
+    },
   }
 }
 

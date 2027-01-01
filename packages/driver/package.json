@@ -92,7 +92,7 @@
     "js-cookie": "3.0.7",
     "jsdom": "^26.0.0",
     "json-stable-stringify": "1.0.1",
-    "lodash": "^4.17.21",
+    "lodash": "^4.18.1",
     "md5": "2.3.0",
     "method-override": "3.0.0",
     "methods": "1.1.2",

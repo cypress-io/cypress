@@ -3,7 +3,7 @@ import { Debug_RelevantRuns_SubscriptionDocument, Sidebar_RelevantRuns_Subscript
 import { useUserProjectStatusStore } from '@packages/frontend-shared/src/store/user-project-status-store'
 
 import { computed } from 'vue'
-import { uniq } from 'lodash'
+import uniq from 'lodash/uniq'
 
 /**
  * Using two different subscriptions with different names in order for urql to treat them separately.

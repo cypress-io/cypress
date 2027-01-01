@@ -164,7 +164,7 @@ export default {
 
 <script lang="ts" setup>
 import { Listbox, ListboxButton, ListboxLabel, ListboxOption, ListboxOptions } from '@headlessui/vue'
-import { get } from 'lodash'
+import get from 'lodash/get'
 
 interface Option {
   [key: string]: any
