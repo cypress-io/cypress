@@ -85,7 +85,7 @@ describe('EventCollectorActions', () => {
 
       try {
         const { EventCollectorActions: FreshEventCollectorActions } = await import('../../../src/actions/EventCollectorActions')
-        const result = await new FreshEventCollectorActions(ctx).recordEvent({ campaign: 'abc', medium: 'def', messageId: 'ghi', cohort: '123' }, false)
+        const result = await new FreshEventCollectorActions(ctx).recordEvent({ campaign: 'Log In', medium: 'Specs Login Banner', messageId: 'Vk9mQ3Nh2mVq8pLwXr4Yb', cohort: 'A' }, false)
 
         expect(result).toBe(false)
         expect(ctx.util.fetch).not.toHaveBeenCalled()

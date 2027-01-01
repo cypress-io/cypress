@@ -362,7 +362,7 @@ describe('DataContext#fromId', () => {
   })
 
   it('returns the value of an id of the accepted type', () => {
-    expect(ctx.fromId(encode('Browser:/usr/bin/google-chrome'), 'Browser')).toEqual('/usr/bin/google-chrome')
+    expect(ctx.fromId(encode('Browser:chrome-chromium-stable'), 'Browser')).toEqual('chrome-chromium-stable')
   })
 
   it('throws for an id of another type', () => {
