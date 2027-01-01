@@ -43,9 +43,13 @@ export class RemoteRequestDataSource {
    */
   #operationRegistryPushToFrontend = new Map<string, [string, string[]]>()
   /**
-   * The RemoteFetchable types that have resolved, by name, for reading the type back out of an id
+   * The RemoteFetchable types that have resolved, for reading the type back out of an id
    */
-  #remoteFetchableTypes = new Map<string, NexusGenAbstractTypeMembers['RemoteFetchable']>()
+  #resolvedFetchableTypes = new Set<string>()
+
+  #isResolvedFetchableType (name: string): name is NexusGenAbstractTypeMembers['RemoteFetchable'] {
+    return this.#resolvedFetchableTypes.has(name)
+  }
 
   /**
    * Given a RemoteFetchable "id", we look up the operation & resolve and/or
@@ -55,9 +59,8 @@ export class RemoteRequestDataSource {
   loadRemoteFetchable (id: string, ctx: DataContext): RemoteFetchableShape | Promise<never> {
     const { name, operationHash, operationVariables } = this.unpackFetchableNodeId(id)
     const operationResult = this.#operationRegistry.get(operationHash)
-    const fieldType = this.#remoteFetchableTypes.get(name)
 
-    if (!operationResult || !fieldType) {
+    if (!operationResult || !this.#isResolvedFetchableType(name)) {
       return Promise.reject(`Unable to execute RemoteFetchable for ${atob(id)}, are you sure you're using an ID that already came back from a resolved query?`)
     }
 
@@ -65,7 +68,7 @@ export class RemoteRequestDataSource {
 
     return this.#maybeResolveFetchable({
       ctx,
-      __typename: fieldType,
+      __typename: name,
       id,
       operation,
       operationDoc,
@@ -248,7 +251,7 @@ export class RemoteRequestDataSource {
   ) {
     let operationDef: OperationDefinition | null = null
 
-    this.#remoteFetchableTypes.set(fieldType, fieldType)
+    this.#resolvedFetchableTypes.add(fieldType)
 
     return sources.map(async (source, i): Promise<NexusGenInterfaces['RemoteFetchable'] | null> => {
       if (!operationDef) {

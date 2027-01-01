@@ -129,8 +129,8 @@ export class ProjectLifecycleManager {
   get browsers () {
     if (this.loadedFullConfig) {
       // The public config types its browsers as Cypress.Browser. A user's browser can still give a numeric
-      // majorVersion, which GraphQL's String field serializes. isValidBrowser doesn't check channel.
-      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because config.browsers comes from machineBrowsers or from a user config typed as Cypress.Browser, which requires channel, and passes isValidBrowser, which checks the other FoundBrowser fields
+      // majorVersion, which GraphQL's String field serializes. Nothing checks channel, so a JavaScript config can leave it out.
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe for every field but channel because config.browsers comes from machineBrowsers or passes isValidBrowser, which checks the rest
       return this.loadedFullConfig.browsers as FoundBrowser[]
     }
 
