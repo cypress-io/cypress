@@ -8,6 +8,7 @@ export const nodePlugin = plugin({
     node?: (TypeName extends keyof NexusGenRootTypes ? keyof NexusGenRootTypes[TypeName] : never) | core.FieldResolver<TypeName, 'id'>`,
   onObjectDefinition (def, { node }) {
     if (node != null) {
+      // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because the def.implements('Node') call below makes this type a Node member
       const typeName = def.typeName as NexusGenAbstractTypeMembers['Node']
       let resolveFn: FieldResolver<string, string>
 

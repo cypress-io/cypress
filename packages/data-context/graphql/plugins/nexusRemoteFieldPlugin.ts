@@ -99,6 +99,7 @@ export const remoteFieldPlugin = plugin({
       factory ({ typeName: parentTypeName, typeDef: t, args: factoryArgs, stage, builder, wrapping }) {
         const fieldName: string = factoryArgs[0]
         const fieldConfig: RemoteFieldDefinitionConfig<any, any, any> = factoryArgs[1]
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because nexus generates the RemoteFetchable union from the types this factory adds
         const fieldType = `RemoteFetchable${fieldConfig.type}` as NexusGenAbstractTypeMembers['RemoteFetchable']
 
         if (!builder.hasType(fieldType)) {

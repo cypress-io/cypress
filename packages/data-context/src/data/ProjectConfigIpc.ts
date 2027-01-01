@@ -271,6 +271,7 @@ export class ProjectConfigIpc extends EventEmitter {
     const orderedConfig = Object.assign(Object.fromEntries(Object.keys(mergedConfig).sort().map((key): [string, unknown] => [key, undefined])), mergedConfig)
 
     // The testing-type overrides are typed as optional, so their keys can be undefined where PluginConfigOptions requires a value
+    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because the overrides come from the validated user config, whose undefined keys the JSON IPC channel drops
     const setupOptions = {
       ...orderedConfig,
       projectRoot: this.projectRoot,
