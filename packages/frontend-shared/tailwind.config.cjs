@@ -53,8 +53,8 @@ module.exports = {
   theme: {
     extend: {
       // The preset's mono stack is system fonts, but these apps ship Fira Code
-      // (the `@font-face` in `src/styles/shared.scss`) for `font-mono` and the
-      // `code` and `pre` elements
+      // (the `@font-face` in `src/styles/shared.scss`) for `font-mono` and
+      // Tailwind's base styles for `code`, `kbd`, `samp` and `pre`
       fontFamily: {
         mono: '"Fira Code", monospace',
       },
