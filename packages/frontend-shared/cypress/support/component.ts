@@ -1,4 +1,4 @@
-import { registerMountFn, addVueCommand } from './common'
+import { registerMountFn, registerReactMountFn, addVueCommand } from './common'
 import '../../src/styles/shared.scss'
 import 'tailwindcss/tailwind.css'
 import 'cypress-real-events/support'
@@ -85,6 +85,7 @@ Cypress.Commands.add('validateWithinViewport', { prevSubject: true }, validateWi
 Cypress.on('uncaught:exception', (err) => !err.message.includes('ResizeObserver loop completed with undelivered notifications.'))
 
 registerMountFn()
+registerReactMountFn()
 addVueCommand()
 installCustomPercyCommand({
   elementOverrides: {
