@@ -62,7 +62,7 @@ export const reactConfig = (files: string[]): Linter.Config => {
  * names as Vue JSX rather than React, and each Vue package's `tsconfig.json`
  * and `tsconfig.react.json` type-check them as Vue, so change them together.
  */
-const vueJsxFiles = ['**/*.vue.tsx', '**/*.vue.cy.tsx', '**/*.vue.spec.tsx']
+export const vueJsxFiles = ['**/*.vue.tsx', '**/*.vue.cy.tsx', '**/*.vue.spec.tsx']
 
 /**
  * `reactConfig` for the Vue packages, app, launchpad and frontend-shared, which

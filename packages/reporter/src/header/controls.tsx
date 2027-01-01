@@ -9,9 +9,6 @@ import type { AppState } from '../lib/app-state'
 
 import { IconActionNext, IconActionPlayLarge, IconActionRestart, IconActionStopCircle } from '@cypress-design/react-icon'
 
-const iconStrokeColor = 'gray-500'
-const iconFillColor = 'gray-900'
-
 interface Props {
   events?: Events
   appState: AppState
@@ -26,7 +23,7 @@ const Controls: React.FC<Props> = observer(({ events = defaultEvents, appState }
         <Tooltip placement="bottom" title={<p>Resume <span className="kbd">C</span></p>} className="cy-tooltip">
           <div>
             <Button size="20" variant="outline-dark" aria-label="Resume" className="play" onClick={emit('resume')}>
-              <IconActionPlayLarge size="16" strokeColor={iconStrokeColor} fillColor={iconFillColor} />
+              <IconActionPlayLarge size="16" strokeColor="gray-500" fillColor="gray-900" />
             </Button>
           </div>
         </Tooltip>
@@ -35,7 +32,7 @@ const Controls: React.FC<Props> = observer(({ events = defaultEvents, appState }
         <Tooltip placement="bottom" title={<p>Stop Running <span className="kbd">S</span></p>} className="cy-tooltip">
           <div>
             <Button size="20" variant="outline-dark" aria-label="Stop" className="stop" onClick={emit('stop')}>
-              <IconActionStopCircle size="16" strokeColor={iconStrokeColor} />
+              <IconActionStopCircle size="16" strokeColor="gray-500" />
             </Button>
           </div>
         </Tooltip>
@@ -45,9 +42,9 @@ const Controls: React.FC<Props> = observer(({ events = defaultEvents, appState }
           <div>
             <Button size="20" variant="outline-dark" aria-label={appState.studioSingleTestActive ? 'Run test' : 'Rerun all tests'} className="restart" onClick={emit('restart')}>
               {appState.studioActive ? (
-                <IconActionRestart transform="scale(-1 1)" strokeColor={iconStrokeColor} />
+                <IconActionRestart transform="scale(-1 1)" strokeColor="gray-500" />
               ) : (
-                <IconActionRestart strokeColor={iconStrokeColor} />
+                <IconActionRestart strokeColor="gray-500" />
               )}
             </Button>
           </div>
@@ -68,11 +65,11 @@ const Controls: React.FC<Props> = observer(({ events = defaultEvents, appState }
               disabled={!appState.nextCommandName}
               onClick={appState.nextCommandName ? emit('next') : () => { }}
             >
-              <IconActionNext
-                size="16"
-                strokeColor={(appState.nextCommandName) ? iconStrokeColor : 'gray-700'}
-                fillColor={iconFillColor}
-              />
+              {appState.nextCommandName ? (
+                <IconActionNext size="16" strokeColor="gray-500" fillColor="gray-900" />
+              ) : (
+                <IconActionNext size="16" strokeColor="gray-700" fillColor="gray-900" />
+              )}
             </Button>
           </div>
         </Tooltip>
