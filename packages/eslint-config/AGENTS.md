@@ -16,6 +16,7 @@ src/
   baseConfig.ts         Core flat-config with TypeScript, import, and stylistic rules
   cliOverrides.ts       Overrides applied for CLI/Node.js contexts
   compatConfig.ts       Opt-in browser-API compatibility checks (eslint-plugin-compat) for the browser bundles' shipped source
+  designSystemConfig.ts `designSystemConfig(files)`: opt-in @cypress-design/eslint-plugin rules for React files, and `frontendDesignSystemConfig()`, the same rules for the files `frontendReactConfig()` covers
   eslint-plugin-mocha.d.ts
                         Ambient types for eslint-plugin-mocha, which `node` resolution can't find (see Dependency pins)
   frontendOverrides.ts  Rules shared by app, launchpad and frontend-shared, such as type-only imports from data-context in .vue and .tsx components
@@ -237,6 +238,14 @@ On top of `recommended-typescript`:
 The plugin brings its own hooks rules (`rules-of-hooks`, `exhaustive-deps`) and purity rules, so don't add `eslint-plugin-react-hooks`. An effect that runs once on mount on purpose takes `// eslint-disable-next-line @eslint-react/exhaustive-deps -- <reason>` above the line the rule reports. As with `vue/no-v-html`, a `dangerouslySetInnerHTML` that renders HTML built to be rendered takes a `@eslint-react/dom-no-dangerously-set-innerhtml` disable naming where the HTML comes from. In JSX children, write the directive as `{/* eslint-disable-next-line ... */}`.
 
 The plugin has no counterpart for `eslint-plugin-react`'s `no-string-refs`, `no-unescaped-entities`, `no-is-mounted`, `require-render-return` or `jsx-no-duplicate-props`. The parser still rejects an unescaped `>` or `}` in JSX text, and `tsc` reports duplicate props in `.tsx` files, but a duplicate prop in a `.js` or `.jsx` file now goes unreported (see [Known gaps](#known-gaps)). `jsx-uses-vars`, `react-in-jsx-scope` and `jsx-uses-react` have no counterpart either, and need none: ESLint 10 marks variables used in JSX itself, and React 18's JSX transform doesn't need `React` in scope.
+
+## `designSystemConfig`
+
+`designSystemConfig(files)` turns on `@cypress-design/eslint-plugin`'s `no-windicss` and `static-icon-color` for `files`. The [Vue packages](#vue-packages) add `frontendDesignSystemConfig()` after `frontendReactConfig()`, which covers the same files; search the workspaces' `eslint.config.ts` files for `DesignSystemConfig(` to see who else opts in. Both return a single block, so add it without spreading it.
+
+`static-icon-color` isn't in the plugin's `recommended` config, because a color it reports can still render: another line in the project may generate the same class. Treat a hit as a bug anyway, since that other line can change. The plugin's `deprecate-imports` and `deprecate-imports-again` rules are deprecated and stay off.
+
+The rules don't read Vue templates or Vue JSX, and `static-icon-color` can't see a color passed in an object spread (`{...iconProps}`). Write each color as its own prop, so both Tailwind and the rule can read it.
 
 ## `mochaConfig`
 

@@ -4,6 +4,8 @@ export * from './cliOverrides'
 
 export * from './compatConfig'
 
+export * from './designSystemConfig'
+
 export * from './frontendOverrides'
 
 export * from './graphqlConfig'

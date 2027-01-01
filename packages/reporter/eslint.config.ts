@@ -1,4 +1,4 @@
-import { baseConfig, compatConfig, jsonConfig, noFloatingPromisesConfig, reactConfig, regexpConfig } from '@packages/eslint-config'
+import { baseConfig, compatConfig, designSystemConfig, jsonConfig, noFloatingPromisesConfig, reactConfig, regexpConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
@@ -6,6 +6,7 @@ export default [
   ...jsonConfig,
   ...compatConfig,
   reactConfig(['**/*.{js,jsx,ts,tsx}']),
+  designSystemConfig(['**/*.{js,jsx,ts,tsx}']),
   {
     languageOptions: {
       parserOptions: {
