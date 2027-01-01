@@ -302,7 +302,7 @@ declare namespace CypressCommandLine {
     /**
      * How many specs all the shards share between them
      */
-    of: number
+    totalSpecs: number
   }
 
   /**

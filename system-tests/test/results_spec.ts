@@ -88,7 +88,7 @@ describe('module api, after:spec, and after:run results', () => {
     async onRun (execFn) {
       await execFn()
 
-      const shard = { index: 1, total: 2, of: 2 }
+      const shard = { index: 1, total: 2, totalSpecs: 2 }
       const moduleResults = await fs.readJson(outputPath)
       const afterRunResults = await fs.readJson(path.join(projectPath, '_results', 'results-after-run.json'))
 
@@ -113,7 +113,7 @@ describe('module api, after:spec, and after:run results', () => {
       const moduleResults = await fs.readJson(outputPath)
 
       expect(moduleResults.runs).to.deep.equal([])
-      expect(moduleResults.shard).to.deep.equal({ index: 3, total: 3, of: 2 })
+      expect(moduleResults.shard).to.deep.equal({ index: 3, total: 3, totalSpecs: 2 })
       // an empty shard fires neither event
       expect(await fs.pathExists(path.join(projectPath, '_results', 'shard-before-run.json'))).to.be.false
       expect(await fs.pathExists(path.join(projectPath, '_results', 'shard-after-run.json'))).to.be.false

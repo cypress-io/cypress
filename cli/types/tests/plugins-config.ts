@@ -27,7 +27,7 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     if (details.shard) {
       details.shard.index // $ExpectType number
       details.shard.total // $ExpectType number
-      details.shard.of // $ExpectType number
+      details.shard.totalSpecs // $ExpectType number
     }
   })
 

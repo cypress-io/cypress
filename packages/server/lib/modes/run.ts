@@ -1261,7 +1261,7 @@ async function ready (options: ReadyOptions) {
 
   const allSpecs = project.ctx.project.specs
   const specs = shard ? shardSpecs(allSpecs, shard) : allSpecs
-  const shardSummary = shard ? { ...shard, of: allSpecs.length } : undefined
+  const shardSummary = shard ? { ...shard, totalSpecs: allSpecs.length } : undefined
 
   if (!specs.length) {
     // with more shards than specs, some shards have nothing to run

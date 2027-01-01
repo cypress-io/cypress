@@ -21,7 +21,7 @@ cypress.run().then((results) => {
     if (results.shard) {
       results.shard.index // $ExpectType number
       results.shard.total // $ExpectType number
-      results.shard.of // $ExpectType number
+      results.shard.totalSpecs // $ExpectType number
     }
   } else {
     results.failures // $ExpectType number

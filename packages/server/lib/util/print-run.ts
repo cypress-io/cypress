@@ -188,7 +188,7 @@ export interface ShardSummary {
   index: number
   total: number
   /** How many specs all the shards share between them. */
-  of: number
+  totalSpecs: number
 }
 
 export function displayRunStarting (options: { browser: Browser, config: Cfg, group: string | undefined, parallel?: boolean, runUrl?: string, specPattern: string | RegExp | string[], specs: SpecFile[], tag: string | undefined, autoCancelAfterFailures?: number | false, shard?: ShardSummary }) {
@@ -246,7 +246,7 @@ export function displayRunStarting (options: { browser: Browser, config: Cfg, gr
     [gray('Browser:'), formatBrowser(browser)],
     [gray('Node Version:'), formatNodeVersion(config, getWidth(table, 1))],
     [gray('Specs:'), formatSpecs(specs)],
-    [gray('Shard:'), shard ? `${shard.index} of ${shard.total} (${specs.length} of ${shard.of} specs)` : ''],
+    [gray('Shard:'), shard ? `${shard.index} of ${shard.total} (${specs.length} of ${shard.totalSpecs} specs)` : ''],
     [gray('Searched:'), formatPath(Array.isArray(specPattern) ? specPattern.join(', ') : String(specPattern), getWidth(table, 1))],
     [gray('Params:'), formatRecordParams(runUrl, parallel, group, tag, autoCancelAfterFailures)],
     [gray('Run URL:'), runUrl ? formatPath(runUrl, getWidth(table, 1)) : ''],
