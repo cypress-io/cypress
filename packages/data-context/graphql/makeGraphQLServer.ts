@@ -123,6 +123,7 @@ export async function makeGraphQLServer () {
     const address = srv.address()
 
     if (!address || typeof address === 'string') {
+      srv.close()
       dfd.reject(new Error(`Expected the GraphQL server to listen on a TCP port, got ${address}`))
 
       return

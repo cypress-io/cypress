@@ -64,6 +64,8 @@ export class NotificationActions {
       } else {
         void this.sendRunStartedNotification(newRun)
       }
+
+      return
     }
 
     // If it has a status that isn't RUNNING, it must be done, whether it completed with failure, via cancelation, or other.

@@ -39,9 +39,6 @@ function isFileExtension (ext: string): ext is FileExtension {
   return FILE_EXTENSIONS.some((fileExtension) => fileExtension === ext)
 }
 
-function isComponentExtension (ext: string): ext is ComponentExtension {
-  return FILE_EXTENSIONS.some((fileExtension) => `.cy.${fileExtension}` === ext)
-}
 export class SpecOptions {
   private parsedPath: ParsedPath
 
@@ -163,12 +160,6 @@ export class SpecOptions {
 
       return ['lang="ts"', 'lang="typescript"'].some((lang) => fileContent.includes(lang)) ? '.cy.ts' : '.cy.js'
     } catch (e) {
-      const possibleExtension = this.parsedPath.ext
-
-      if (isComponentExtension(possibleExtension)) {
-        return possibleExtension
-      }
-
       return '.cy.js'
     }
   }

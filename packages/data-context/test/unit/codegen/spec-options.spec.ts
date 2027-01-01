@@ -232,6 +232,24 @@ describe('spec-options', () => {
             expect(`${result.overrideCodeGenDir}/${result.fileName}`).toEqual(expectedPath)
           })
         })
+
+        it('names a React spec after the component and its extension', async () => {
+          const testSpecOptions = new SpecOptions({
+            currentProject: 'path/to/myProject',
+            codeGenPath: `${tmpPath}/src/Button.tsx`,
+            codeGenType: 'component',
+            isDefaultSpecPattern: false,
+            // @ts-expect-error - an unresolved `CT_FRAMEWORKS` entry stands in for a resolved framework
+            framework: CT_FRAMEWORKS[2],
+            specPattern: ['src/**/*'],
+            specs: [],
+          })
+
+          const result = await testSpecOptions.getCodeGenOptions()
+
+          expect(result.templateKey).toEqual('reactComponent')
+          expect(`${result.overrideCodeGenDir}/${result.fileName}`).toEqual('src/Button.cy.tsx')
+        })
       })
     })
 
