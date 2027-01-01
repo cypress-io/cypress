@@ -281,21 +281,29 @@ function MountFragmentReact ({ query, variables, fieldName, source, expectError,
  * their own component before the next mount.
  */
 export const registerReactMountFn = () => {
-  function mountWithClient (element: ReactElement, logName: string, options: ReactMountOptions = {}, onResult?: (result: any, ctx: ClientTestContext) => any): Cypress.Chainable<ReactMountReturn> {
+  function mountWithClient (element: ReactElement, options: ReactMountOptions = {}, onResult?: (result: any, ctx: ClientTestContext) => any): Cypress.Chainable<ReactMountReturn> {
     const client = testUrqlClient(makeClientTestContext(), onResult, mutationResolvers, registerSubscriptionHook)
+    const withClient = (node: ReactNode) => createElement(UrqlProvider, { value: client }, node)
 
-    return mountReact(createElement(UrqlProvider, { value: client }, element), { ...options, log: false })
-    .then((mounted) => {
+    // cypress/react's `rerender` renders exactly what it's given, so each one
+    // goes back through the Provider to keep the same client and graphcache
+    const wrapMounted = (mounted: ReactMountReturn, component: ReactNode, type: 'mount' | 'rerender'): Cypress.Chainable<ReactMountReturn> => {
       if (options.log !== false) {
-        Cypress.log({ name: 'mount', type: 'parent', message: [`<${logName} ... />`] })
+        Cypress.log({ name: type, type: 'parent', message: [`<${getElementName(component)} ... />`] })
       }
 
-      return mounted
-    })
+      return cy.wrap<ReactMountReturn>({
+        component,
+        rerender: (next) => mounted.rerender(withClient(next)).then((remounted) => wrapMounted(remounted, next, 'rerender')),
+      }, { log: false })
+    }
+
+    return mountReact(withClient(element), { ...options, log: false })
+    .then((mounted) => wrapMounted(mounted, element, 'mount'))
   }
 
   Cypress.Commands.add('mountReact', (element: ReactElement, options: ReactMountOptions = {}) => {
-    return mountWithClient(element, getElementName(element), options)
+    return mountWithClient(element, options)
   })
 
   function mountFragmentReact<T extends TypedDocumentNode<any, any>> (source: T, options: ReactMountFragmentConfig<T> | ReactMountFragmentListConfig<T>, list: boolean = false) {
@@ -311,7 +319,7 @@ export const registerReactMountFn = () => {
       render,
     })
 
-    return mountWithClient(element, 'MountFragment', mountOptions, onResult)
+    return mountWithClient(element, mountOptions, onResult)
   }
 
   Cypress.Commands.add('mountFragmentReact', (source, options) => {

@@ -68,6 +68,34 @@ describe('React component test harness', () => {
     cy.get('@setBrowser').should('have.been.calledOnceWith', { id: Cypress.sinon.match.string, specPath: null })
   })
 
+  it('keeps the test client when the mounted component rerenders', () => {
+    const setBrowser = cy.stub().as('setBrowser')
+    let fragment: VerticalBrowserListItemsFragment | undefined
+
+    cy.stubMutationResolver(VerticalBrowserListItems_SetBrowserDocument, (defineResult, variables) => {
+      setBrowser(variables)
+    })
+
+    cy.mountFragmentReact(VerticalBrowserListItemsFragmentDoc, {
+      render: (gql) => {
+        fragment = gql
+
+        return <BrowserPicker gql={gql} />
+      },
+    }).then(({ rerender }) => {
+      cy.get('[data-cy="react-browser"]').should('have.length.greaterThan', 1).then(() => {
+        if (!fragment) {
+          throw new Error('the fragment did not render')
+        }
+
+        rerender(<BrowserPicker gql={{ ...fragment, browsers: fragment.browsers?.slice(1, 2) ?? null }} />)
+      })
+    })
+
+    cy.get('[data-cy="react-browser"]').should('have.length', 1).click()
+    cy.get('@setBrowser').should('have.been.calledOnceWith', { id: Cypress.sinon.match.string, specPath: null })
+  })
+
   it('takes a Percy snapshot and restores the element overrides afterwards', () => {
     cy.mountFragmentReact(VerticalBrowserListItemsFragmentDoc, {
       render: (gql) => <BrowserPicker gql={gql} />,
