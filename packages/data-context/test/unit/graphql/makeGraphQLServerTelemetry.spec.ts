@@ -81,6 +81,12 @@ describe('makeGraphQLServer with telemetry enabled', () => {
       expect(send).toHaveBeenCalledWith('{"resourceSpans":[]}', expect.any(Function), expect.any(Function))
     })
 
+    it('answers the launchpad when the exporter fails to send its spans', async () => {
+      send.mockImplementationOnce((payload, onSuccess, onError) => onError(new Error('connect ECONNREFUSED 127.0.0.1:4318')))
+
+      await expect(backendRequest('telemetry', '{"resourceSpans":[]}')).resolves.toBeUndefined()
+    })
+
     it('drops spans when the exporter is not the Cloud exporter', async () => {
       send.mockClear()
       vi.mocked(telemetry.exporter).mockReturnValueOnce({ send } as any)

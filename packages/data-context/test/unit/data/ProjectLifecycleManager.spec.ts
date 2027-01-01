@@ -410,6 +410,17 @@ describe('ProjectLifecycleManager', () => {
       expect(onWarning).toHaveBeenCalledWith(expect.objectContaining({ type: 'UNEXPECTED_INTERNAL_ERROR' }))
     })
 
+    it('warns with an unexpected internal error when looking up the cli --browser rejects with a value that is not an error', async () => {
+      const onWarning = vi.spyOn(ctx, 'onWarning')
+
+      vi.spyOn(ctx._apis.browserApi, 'ensureAndGetByNameOrPath').mockRejectedValue('Browser not found')
+      ctx.coreData.cliBrowser = 'firefox'
+
+      await ctx.lifecycleManager.setInitialActiveBrowser()
+
+      expect(onWarning).toHaveBeenCalledWith(expect.objectContaining({ type: 'UNEXPECTED_INTERNAL_ERROR', details: expect.stringContaining('Browser not found') }))
+    })
+
     describe('when the welcome screen has not been dismissed', () => {
       const originalEnv = process.env
 

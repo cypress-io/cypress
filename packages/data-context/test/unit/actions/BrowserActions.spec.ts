@@ -36,4 +36,24 @@ describe('BrowserActions', () => {
       })
     })
   })
+
+  describe('#setActiveBrowserById', () => {
+    it('sets the configured browser the id names', () => {
+      const ctx = createDataContext('open')
+
+      vi.spyOn(ctx.lifecycleManager, 'browsers', 'get').mockReturnValue([browser])
+
+      ctx.actions.browser.setActiveBrowserById(ctx.makeId('Browser', 'firefox-firefox-stable'))
+
+      expect(ctx.coreData.activeBrowser).toBe(browser)
+    })
+
+    it('throws for an id that names no configured browser', () => {
+      const ctx = createDataContext('open')
+
+      vi.spyOn(ctx.lifecycleManager, 'browsers', 'get').mockReturnValue([browser])
+
+      expect(() => ctx.actions.browser.setActiveBrowserById(ctx.makeId('Browser', 'chrome-chromium-stable'))).toThrow('no browser in setActiveBrowserById')
+    })
+  })
 })

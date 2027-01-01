@@ -92,6 +92,15 @@ describe('ProjectConfigIpc', () => {
       expect(send).toHaveBeenCalledWith('{"resourceSpans":[]}', expect.any(Function), expect.any(Function))
     })
 
+    it('does not throw when the Cloud exporter fails to send the spans', () => {
+      const send = vi.fn((payload, onSuccess, onError) => onError(new Error('connect ECONNREFUSED 127.0.0.1:4318')))
+
+      vi.spyOn(telemetry, 'exporter').mockReturnValue({ send, attachProjectId: vi.fn() } as any)
+
+      expect(() => projectConfigIpc.emit('export:telemetry', '{"resourceSpans":[]}')).not.toThrow()
+      expect(send).toHaveBeenCalled()
+    })
+
     it('drops spans when the exporter is not the Cloud exporter', () => {
       const send = vi.fn()
 

@@ -591,7 +591,7 @@ export class ProjectDataSource {
   async getResolvedConfigFields (): Promise<ResolvedConfigField[]> {
     const config = this.ctx.lifecycleManager.loadedFullConfig?.resolved ?? {}
 
-    return Object.entries(config ?? {}).map(([key, value]): ResolvedConfigField => {
+    return Object.entries(config).map(([key, value]): ResolvedConfigField => {
       if ((key === 'env' || key === 'expose') && value) {
         return {
           field: key,
