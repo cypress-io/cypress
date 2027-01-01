@@ -129,6 +129,7 @@
     "**/@graphql-tools/delegate": "8.2.1",
     "**/@lerna/create/minimatch": "3.1.5",
     "**/@nx/devkit/minimatch": "9.0.7",
+    "**/@opentelemetry/sdk-trace-node/@opentelemetry/propagator-jaeger": "2.12.0",
     "**/@types/cheerio": "0.22.35",
     "**/@types/graphql-resolve-batch/graphql": "15.5.1",
     "**/@types/node": "24.10.1",
