@@ -65,6 +65,7 @@ export async function passWithNoTests (
     cypressVersion: pkg.version,
     config,
     runUrl: undefined,
+    shard: options.shard,
   }
 
   if (!options.quiet) {

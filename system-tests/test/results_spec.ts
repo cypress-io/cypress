@@ -99,4 +99,24 @@ describe('module api, after:spec, and after:run results', () => {
       expect(await readShard(projectPath, 'after-run')).to.deep.equal({ hasShard: true, shard })
     },
   })
+
+  systemTests.it('carries the shard in the module api for a shard left with no specs', {
+    project: 'results',
+    browser: 'electron',
+    outputPath,
+    shard: '3/3',
+    snapshot: false,
+    expectedExitCode: 0,
+    async onRun (execFn) {
+      await execFn()
+
+      const moduleResults = await fs.readJson(outputPath)
+
+      expect(moduleResults.runs).to.deep.equal([])
+      expect(moduleResults.shard).to.deep.equal({ index: 3, total: 3, of: 2 })
+      // an empty shard fires neither event
+      expect(await fs.pathExists(path.join(projectPath, '_results', 'shard-before-run.json'))).to.be.false
+      expect(await fs.pathExists(path.join(projectPath, '_results', 'shard-after-run.json'))).to.be.false
+    },
+  })
 })
