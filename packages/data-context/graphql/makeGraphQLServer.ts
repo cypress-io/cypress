@@ -1,6 +1,6 @@
 import express from 'express'
 import type { Request } from 'express'
-import type { AddressInfo, Socket } from 'net'
+import type { Socket } from 'net'
 import { DataContext, getCtx, globalPubSub } from '../src'
 import type { GraphQLRequestInfo } from '../src'
 import cors from 'cors'
@@ -18,7 +18,6 @@ import { Server as WebSocketServer } from 'ws'
 import { useServer } from 'graphql-ws/lib/use/ws'
 
 import { getSpanNames, telemetry } from '@packages/telemetry'
-import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 
 import { graphqlSchema } from './schema'
 import { debugGraphQLErrors } from '../src/util/debugGraphQLErrors'
@@ -119,7 +118,16 @@ export async function makeGraphQLServer () {
   let srv: Server
 
   function listenCallback () {
-    const port = (srv.address() as AddressInfo).port
+    const address = srv.address()
+
+    if (!address || typeof address === 'string') {
+      srv.close()
+      dfd.reject(new Error(`Expected the GraphQL server to listen on a TCP port, got ${address}`))
+
+      return
+    }
+
+    const port = address.port
 
     const endpoint = `http://localhost:${port}/__launchpad/graphql`
 
@@ -189,9 +197,14 @@ function handleTelemetrySocketRequest (eventName: unknown, payload: unknown, cal
     debugTelemetry('exporting spans from launchpad: %s', getSpanNames(payload).join(', '))
   }
 
-  (telemetry.exporter() as OTLPTraceExporterCloud | undefined)?.send(payload, () => {}, (err) => {
-    debugTelemetry('error exporting telemetry data from launchpad %s', err)
-  })
+  const exporter = telemetry.exporter()
+
+  // Only the Cloud exporter accepts an already-serialized request
+  if (exporter && 'attachProjectId' in exporter) {
+    exporter.send(payload, () => {}, (err) => {
+      debugTelemetry('error exporting telemetry data from launchpad %s', err)
+    })
+  }
 
   callback()
 }

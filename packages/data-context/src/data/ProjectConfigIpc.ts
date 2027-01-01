@@ -12,7 +12,6 @@ import { getTsconfig } from 'get-tsconfig'
 import { autoBindDebug, hasTypeScriptInstalled, shouldLoadConfigAsEsm, toPosix } from '../util'
 import _ from 'lodash'
 import os from 'os'
-import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 import { telemetry, encodeTelemetryContext } from '@packages/telemetry'
 import { TagStream } from '@packages/stderr-filtering'
 
@@ -121,10 +120,14 @@ export class ProjectConfigIpc extends EventEmitter {
 
     // This forwards telemetry requests from the child process to the server
     this.on('export:telemetry', (data) => {
-      // Not too worried about tracking successes
-      (telemetry.exporter() as OTLPTraceExporterCloud)?.send(data, () => {}, (err) => {
-        debug('error exporting telemetry data from child process %s', err)
-      })
+      const exporter = telemetry.exporter()
+
+      // Only the Cloud exporter accepts an already-serialized request. Not too worried about tracking successes
+      if (exporter && 'attachProjectId' in exporter) {
+        exporter.send(data, () => {}, (err) => {
+          debug('error exporting telemetry data from child process %s', err)
+        })
+      }
     })
 
     return autoBindDebug(this)
