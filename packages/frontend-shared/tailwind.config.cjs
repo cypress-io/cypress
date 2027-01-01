@@ -1,5 +1,5 @@
 const path = require('path')
-const cypressCSS = require('@cypress-design/css')
+const { TailwindConfig, TailwindIconExtractor } = require('@cypress-design/css/tailwind')
 const textboxConstants = require('@cypress-design/constants-textbox')
 
 // Generates only the textbox styles listed here, rather than scanning all of
@@ -35,7 +35,7 @@ const cypressDesignDir = path.resolve(require.resolve('@cypress-design/vue-icon'
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  presets: [cypressCSS.TailwindConfig()],
+  presets: [TailwindConfig()],
   content: {
     files: [
       `${cypressDesignDir}/vue-*/dist/*.js`,
@@ -45,13 +45,19 @@ module.exports = {
       './src/**/*.{vue,js,ts,jsx,tsx,scss,css}',
     ],
     extract: ['vue', 'js', 'tsx'].reduce((acc, ext) => {
-      acc[ext] = cypressCSS.TailwindIconExtractor
+      acc[ext] = TailwindIconExtractor
 
       return acc
     }, {}),
   },
   theme: {
     extend: {
+      // The preset's mono stack is system fonts, but these apps ship Fira Code
+      // (the `@font-face` in `src/styles/shared.scss`) for `font-mono` and the
+      // `code` and `pre` elements
+      fontFamily: {
+        mono: '"Fira Code", monospace',
+      },
       zIndex: {
         '1': '1',
         '10': '10',

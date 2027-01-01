@@ -2548,21 +2548,10 @@
   resolved "https://registry.yarnpkg.com/@cypress-design/constants-textbox/-/constants-textbox-1.0.2.tgz#5486a19d2889d583c152dbceca32fd1683407e8b"
   integrity sha512-9ryY5QkN1VJnAVXj0q8jQ2wdJA9KuIf+l4PVnkhBonumgqCDRHbZfLAb6wN0zN6aCNdrVIG/LJfZfpVBruRqrw==
 
-"@cypress-design/css@2.1.0":
-  version "2.1.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/css/-/css-2.1.0.tgz#56cc6fc9754ae87fdcba262e22a88c05ade3a1c3"
-  integrity sha512-qhMYpSiWzaXs6x2tkFyRJo35X1MnP+3STdQ66/YBIhWHdM7qcza6TkbH4b3jtLavdVKw3njNtXL52sUL4AZqtg==
-  dependencies:
-    "@tailwindcss/container-queries" "^0.1.1"
-    lodash "^4.17.21"
-    resolve-pkg "^2.0.0"
-    tailwindcss "^3.4.3"
-    tailwindcss-hocus "^0.0.7"
-
-"@cypress-design/css@^1.2.0":
-  version "1.2.0"
-  resolved "https://registry.yarnpkg.com/@cypress-design/css/-/css-1.2.0.tgz#e70488ba87d87fa3389f1d96a74d777f2cba5dec"
-  integrity sha512-7UBmEEzJ8EerqZdC0pfVL2ZEAkmnArFVHJxztK2YmZ/rVOh9ZKBl1A5vcuGgB8jtTsQ+XMyO7JbSTJn3OgH/DA==
+"@cypress-design/css@2.1.1":
+  version "2.1.1"
+  resolved "https://registry.yarnpkg.com/@cypress-design/css/-/css-2.1.1.tgz#96535ad50b59ef1420b3545a87f1d60a6b59b8e8"
+  integrity sha512-HbNjtpFv1Kjg7U4kzn/2M9kMKfiaOQhjHYyUKQsUTVWIM3dItN/mqIVWeh0pcR4CWhwulSGr4Ldh5fvkfyvBnQ==
   dependencies:
     "@tailwindcss/container-queries" "^0.1.1"
     lodash "^4.17.21"
