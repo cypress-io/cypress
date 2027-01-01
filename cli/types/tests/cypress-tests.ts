@@ -19,6 +19,17 @@
 
   stub2(2, 'foo')
   expect(stub2).to.have.been.calledWith(Cypress.sinon.match.number, Cypress.sinon.match('foo'))
+
+  stub.calledOnceWithMatch({ id: 4182 }) // $ExpectType boolean
+  Cypress.sinon.spy().calledOnceWithMatch({ id: 4182 }) // $ExpectType boolean
+  Cypress.sinon.match.json({ total: Cypress.sinon.match.number }) // $ExpectType SinonMatcher
+
+  const fake = Cypress.sinon.fake()
+
+  fake // $ExpectType SinonFakeSpy
+  fake.firstArg // $ExpectType any
+  Cypress.sinon.fake.resolves('ok').firstArg // $ExpectType any
+  fake.firstCall.calledOnceWithMatch() // $ExpectError
 }
 
 // CypressJqueryTests

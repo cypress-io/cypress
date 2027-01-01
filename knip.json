@@ -225,7 +225,8 @@
         "assert",
         "buffer",
         "process",
-        "url"
+        "url",
+        "util"
       ]
     },
     "packages/reporter": {
@@ -269,6 +270,7 @@
         "*.{ts,tsx,js,jsx}"
       ],
       "ignoreDependencies": [
+        "@sinonjs/samsam",
         "cypress-multi-reporters",
         "buffer-es6",
         "process-es6"

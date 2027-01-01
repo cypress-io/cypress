@@ -267,7 +267,7 @@ Verify an API against the relevant floor (node.green for Node, caniuse/MDN for b
 
 ### Changelog & Template
 
-- Pull requests do not add changelog entries. Each release's changelog is drafted at release time from the pull requests it contains, following the [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md), and published in the docs repo's `changelog.mdx`. The semantic title prefix decides whether a pull request gets an entry and in which section, and the template's "How has the user experience changed?" section is what the entry is drafted from, so write it for users.
+- Pull requests do not add changelog entries. Each release's changelog is drafted at release time from the pull requests it contains, following the [Writing the Cypress Changelog Guide](./guides/writing-the-cypress-changelog.md), and published in the docs repo's `changelog.mdx`. The semantic title prefix decides whether a pull request gets an entry and in which section, and the template's "How has the user experience changed?" section is what the entry is drafted from, so write it for users. Describe only what a user can observe there. How the change works, including a dependency patch that keeps existing behavior, goes in the rest of the description.
 - Fill out the [Pull Request Template](./.github/PULL_REQUEST_TEMPLATE.md) completely. Use `N/A` for irrelevant sections rather than deleting them — PRs will not be reviewed if the template is not filled in.
 
 ### Dependency Updates

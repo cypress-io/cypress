@@ -1,0 +1,22 @@
+diff --git a/node_modules/sinon/lib/sinon/spy-formatters.js b/node_modules/sinon/lib/sinon/spy-formatters.js
+index f39b2a9..ddadb34 100644
+--- a/node_modules/sinon/lib/sinon/spy-formatters.js
++++ b/node_modules/sinon/lib/sinon/spy-formatters.js
+@@ -39,10 +39,14 @@ function colorDiffText(diff) {
+     return join(objects, "");
+ }
+ 
++// Cypress: leave strings unquoted in `%D` call diffs, so a recorded
++// `ORD-20481` stays `ORD-20481` instead of becoming `"ORD-20481"`. The diff
++// writes the quoted value back into the spy's recorded call args, so a failed
++// assertion would change them, and Cypress's formatter quotes every string
++// again. The write-back is fixed upstream in sinon 12 by
++// https://github.com/sinonjs/sinon/pull/2407. Reverts
++// https://github.com/sinonjs/sinon/pull/2303
+ function quoteStringValue(value) {
+-    if (typeof value === "string") {
+-        return JSON.stringify(value);
+-    }
+     return value;
+ }
+ 

@@ -785,4 +785,151 @@ describe('src/cy/commands/agents', () => {
       cy.get('@submitOrderSpy', { timeout: 100 }).should('have.been.calledWith', 'ORD-77310')
     })
   })
+
+  context('Cypress.sinon', () => {
+    context('firstArg', () => {
+      it('gives each call its first argument', () => {
+        const sendInvite = cy.stub()
+
+        sendInvite('jane.doe@example.com', { role: 'editor' })
+
+        expect(sendInvite.firstCall.firstArg).to.eq('jane.doe@example.com')
+      })
+
+      it('gives a fake the first argument of its last call', () => {
+        const onInvite = Cypress.sinon.fake()
+
+        onInvite('jane.doe@example.com', { role: 'editor' })
+        onInvite('sam.lee@example.com', { role: 'viewer' })
+
+        expect(onInvite.firstArg).to.eq('sam.lee@example.com')
+      })
+    })
+
+    context('calledOnceWithMatch', () => {
+      beforeEach(function () {
+        this.saveProfile = cy.stub().named('saveProfile')
+        this.saveProfile({ id: 4182, name: 'Jane Doe', email: 'jane.doe@example.com' })
+      })
+
+      it('passes the assertion for a single matching call', function () {
+        Cypress.sinon.assert.calledOnceWithMatch(this.saveProfile, { id: 4182 })
+      })
+
+      it('fails the assertion once the matching call is made twice', function () {
+        this.saveProfile({ id: 4182, name: 'Jane Doe', email: 'jane.doe@example.com' })
+
+        expect(() => Cypress.sinon.assert.calledOnceWithMatch(this.saveProfile, { id: 4182 }))
+        .to.throw('expected saveProfile to be called once and with match')
+      })
+
+      it('answers on the stub whether it was called once with a match', () => {
+        const updateEmail = cy.stub()
+
+        updateEmail({ id: 4182, email: 'jane.doe@example.com' })
+
+        expect(updateEmail.calledOnceWithMatch({ id: 4182 })).to.be.true
+        expect(updateEmail.calledOnceWithMatch({ id: 9921 })).to.be.false
+
+        updateEmail({ id: 4182, email: 'jane.doe@example.com' })
+
+        expect(updateEmail.calledOnceWithMatch({ id: 4182 })).to.be.false
+      })
+    })
+
+    context('match.json', () => {
+      beforeEach(function () {
+        this.setItem = cy.stub()
+      })
+
+      it('matches a string argument by its parsed JSON', function () {
+        this.setItem('cart', JSON.stringify({ items: [{ sku: 'SKU-1042', quantity: 2 }], total: 59.98 }))
+
+        expect(this.setItem).to.be.calledWith('cart', Cypress.sinon.match.json({
+          items: [{ sku: 'SKU-1042', quantity: 2 }],
+          total: Cypress.sinon.match.number,
+        }))
+      })
+
+      it('does not match a value that only part of the JSON equals', function () {
+        this.setItem('cart', JSON.stringify({ items: [{ sku: 'SKU-1042', quantity: 2 }], total: 59.98 }))
+
+        expect(this.setItem).not.to.be.calledWith('cart', Cypress.sinon.match.json({ total: 59.98 }))
+      })
+
+      it('does not match a string that is not JSON', function () {
+        this.setItem('cart', String({ items: [] }))
+
+        expect(this.setItem).not.to.be.calledWith('cart', Cypress.sinon.match.json({ items: [] }))
+      })
+    })
+
+    it('names a spy by its property even when its object has a throwing getter', () => {
+      const connection = {}
+
+      Object.defineProperty(connection, 'socket', {
+        enumerable: true,
+        get () {
+          throw new Error('Connection is closed')
+        },
+      })
+
+      const send = cy.spy()
+
+      Object.assign(connection, { send })
+      send.call(connection, 'ping')
+
+      expect(String(send)).to.eq('send')
+    })
+
+    // Differs from upstream sinon 10, see patches/@sinonjs+samsam+5.3.1.dev.patch
+    it('ignores symbol keys when matching an object', () => {
+      const requestId = Symbol('requestId')
+      const track = cy.stub()
+
+      track({ event: 'checkout', [requestId]: 'req-8d41f2' })
+
+      expect(track).to.be.calledWithMatch({ event: 'checkout', [requestId]: 'req-5c09e7' })
+    })
+
+    // Differs from upstream sinon 10, see patches/sinon+10.0.0.dev.patch
+    context('when a Cypress.sinon.assert fails', () => {
+      beforeEach(function () {
+        this.submitOrder = cy.stub().named('submitOrder')
+        this.submitOrder('ORD-20481')
+      })
+
+      it('keeps the recorded args unchanged', function () {
+        expect(() => Cypress.sinon.assert.calledWith(this.submitOrder, 'ORD-77310')).to.throw()
+
+        expect(this.submitOrder.firstCall.args).to.deep.eq(['ORD-20481'])
+        expect(this.submitOrder).to.be.calledWith('ORD-20481')
+      })
+
+      it('quotes a string once in the call diff', function () {
+        expect(() => Cypress.sinon.assert.calledWith(this.submitOrder, 'ORD-77310'))
+        .to.throw('expected submitOrder to be called with arguments')
+        .with.property('message')
+        .that.includes('"ORD-20481"')
+        .and.not.includes('\\"ORD-20481\\"')
+      })
+    })
+
+    it('removes a stubbed getter from the instance when restored', () => {
+      class Account {
+        get plan () {
+          return 'free'
+        }
+      }
+      const account = new Account()
+      const planStub = cy.stub(account, 'plan').get(() => 'enterprise')
+
+      expect(account.plan).to.eq('enterprise')
+
+      planStub.restore()
+
+      expect(account.plan).to.eq('free')
+      expect(account).not.to.have.ownProperty('plan')
+    })
+  })
 })

@@ -134,6 +134,11 @@ const dedupes = [
   { name: 'ms', issuer: packageDir('debug', packageDir('mocha', driverDir)), target: rootDir },
   { name: 'punycode', issuer: packageDir('url', rootDir), target: driverDir },
   {
+    name: '@sinonjs/fake-timers',
+    issuer: packageDir('nise', packageDir('sinon', driverDir)),
+    target: packageDir('sinon', driverDir),
+  },
+  {
     name: 'type-detect',
     issuer: packageDir('@sinonjs/commons', packageDir('@sinonjs/fake-timers', driverDir)),
     target: packageDir('@sinonjs/commons', rootDir),
