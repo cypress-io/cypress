@@ -40,17 +40,7 @@ Replace the color classes on a cy icon with props:
 - **`icon-light-secondary-<color>`**: `secondaryFillColor="<color>"`
 - **`group-hocus:icon-dark-<color>`**: `hocusStrokeColor="<color>"` with `interactiveColorsOnGroup`
 
-Write each color as a string directly in the color prop, as in `strokeColor="jade-400"`. Tailwind only generates a color’s class when it finds that exact form. It misses a color in a ternary, a variable, a lookup object or a prop of your own component, and the icon can then draw in the text color. Tailwind also reads one line at a time, and an `{expression}` in a prop hides any color after it on that line. Put color props first, or give each prop its own line:
-
-```tsx
-// Tailwind misses this color
-<IconObjectBook size={size} strokeColor="indigo-500" />
-
-// Tailwind finds this one
-<IconObjectBook strokeColor="indigo-500" size={size} />
-```
-
-The same goes for an icon that follows a parent’s `key={id}` on one line. When the color depends on state, render one element per color:
+Write each color as a string directly in the color prop, as in `strokeColor="jade-400"`. Tailwind only generates a color’s class when it finds that exact form. It misses a color in a ternary, a variable, a lookup object, an object spread or a prop of your own component, and the icon can then draw in the text color. Other props can be expressions, on the same line or not: `<IconObjectBook size={size} strokeColor="indigo-500" />` works. In React files, `@cypress-design/static-icon-color` fails lint on a color Tailwind can’t find. When the color depends on state, render one element per color:
 
 ```tsx
 {isPassing

@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@cypress-design/constants-button": "^1.12.1",
-    "@cypress-design/css": "2.1.0",
+    "@cypress-design/css": "2.1.1",
     "@cypress-design/react-button": "^1.16.1",
     "@cypress-design/react-icon": "^3.10.0",
     "@cypress/react-tooltip": "0.5.4",
