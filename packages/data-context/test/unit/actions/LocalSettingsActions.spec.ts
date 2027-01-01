@@ -75,6 +75,12 @@ describe('LocalSettingsActions', () => {
 
       expect(ctx._apis.localSettingsApi.setPreferences).toHaveBeenCalledWith(expect.objectContaining({ preferredEditorBinary: null }))
     })
+
+    it.each(['null', '["code"]', '"code"'])('rejects %s, which is not a preferences object, without saving it', async (stringifiedJson) => {
+      await expect(actions.setPreferences(stringifiedJson, 'global')).rejects.toThrow('Expected the preferences to be a JSON object')
+
+      expect(ctx._apis.localSettingsApi.setPreferences).not.toHaveBeenCalled()
+    })
   })
 
   describe('refreshLocalSettings', () => {

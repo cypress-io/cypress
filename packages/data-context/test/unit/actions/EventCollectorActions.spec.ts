@@ -78,5 +78,20 @@ describe('EventCollectorActions', () => {
         delete process.env.CYPRESS_DISABLE_GUEST_TELEMETRY
       }
     })
+
+    it('records nothing for an unknown event collector environment', async () => {
+      vi.stubEnv('CYPRESS_INTERNAL_EVENT_COLLECTOR_ENV', 'stagng')
+      vi.resetModules()
+
+      try {
+        const { EventCollectorActions: FreshEventCollectorActions } = await import('../../../src/actions/EventCollectorActions')
+        const result = await new FreshEventCollectorActions(ctx).recordEvent({ campaign: 'abc', medium: 'def', messageId: 'ghi', cohort: '123' }, false)
+
+        expect(result).toBe(false)
+        expect(ctx.util.fetch).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
   })
 })

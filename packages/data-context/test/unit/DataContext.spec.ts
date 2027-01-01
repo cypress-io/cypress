@@ -351,3 +351,25 @@ describe('DataContext open mode error output', () => {
     })
   })
 })
+
+describe('DataContext#fromId', () => {
+  let ctx: DataContext
+
+  const encode = (value: string) => Buffer.from(value).toString('base64')
+
+  beforeEach(() => {
+    ctx = createTestDataContext('open')
+  })
+
+  it('returns the value of an id of the accepted type', () => {
+    expect(ctx.fromId(encode('Browser:/usr/bin/google-chrome'), 'Browser')).toEqual('/usr/bin/google-chrome')
+  })
+
+  it('throws for an id of another type', () => {
+    expect(() => ctx.fromId(encode('Spec:cypress/e2e/login.cy.ts'), 'Browser')).toThrow('Expecting node with type Browser saw Spec')
+  })
+
+  it('throws for an id without a value', () => {
+    expect(() => ctx.fromId(encode('Browser'), 'Browser')).toThrow(`Expected a value in the Browser id ${encode('Browser')}`)
+  })
+})

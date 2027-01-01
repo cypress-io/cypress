@@ -49,6 +49,32 @@ describe('CloudDataSource development workspace', () => {
     expect(fetch).toHaveBeenCalledWith(`http://localhost:${workspace * 10000 + 3000}/test-runner-graphql`, expect.anything())
   })
 
+  it('sends GraphQL requests to cloud.invalid for an unknown Cloud environment', async () => {
+    process.env.CYPRESS_INTERNAL_CLOUD_ENV = 'stagng'
+    vi.resetModules()
+
+    const { CloudDataSource: FreshCloudDataSource } = await import('../../../src/sources/CloudDataSource')
+    const fetch = vi.fn<() => Promise<Response>>()
+
+    fetch.mockResolvedValue(new Response(JSON.stringify(FAKE_USER_RESPONSE), { status: 200 }))
+
+    const source = new FreshCloudDataSource({
+      fetch,
+      getUser: () => ({ authToken: 'test-token' }),
+      logout: vi.fn(),
+      invalidateClientUrqlCache: vi.fn(),
+    })
+
+    await source.executeRemoteGraphQL({
+      fieldName: 'cloudViewer',
+      operationDoc: FAKE_USER_QUERY,
+      operationVariables: {},
+      operationType: 'query',
+    })
+
+    expect(fetch).toHaveBeenCalledWith('http://cloud.invalid/test-runner-graphql', expect.anything())
+  })
+
   it('resolves workspace URLs per call for Cloud URL consumers', () => {
     process.env.CYPRESS_INTERNAL_ENV = 'production'
 

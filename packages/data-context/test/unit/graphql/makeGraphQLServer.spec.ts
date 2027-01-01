@@ -6,6 +6,7 @@ import fetch from 'cross-fetch'
 import debugLib from 'debug'
 import { format } from 'util'
 import WebSocket from 'ws'
+import type { ExecutionResult } from 'graphql'
 
 import { setCtx } from '../../../src'
 import type { DataContext } from '../../../src'
@@ -121,6 +122,15 @@ describe('makeGraphQLServer (integration)', () => {
       })
 
       expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    })
+  })
+
+  describe('the socket.io handler', () => {
+    it.each(['{"variables":{"projectId":"7s5okt"}}', '{"query":42}', 'null'])('answers %s, which is not a GraphQL operation, with an error', async (payload) => {
+      const result = await new Promise<ExecutionResult>((resolve) => handleGraphQLSocketRequest('1', payload, resolve))
+
+      expect(result.data).toBeNull()
+      expect(result.errors?.[0]?.message).toBe('Expected a GraphQL operation with a string query')
     })
   })
 

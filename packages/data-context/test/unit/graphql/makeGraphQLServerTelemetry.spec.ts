@@ -81,6 +81,16 @@ describe('makeGraphQLServer with telemetry enabled', () => {
       expect(send).toHaveBeenCalledWith('{"resourceSpans":[]}', expect.any(Function), expect.any(Function))
     })
 
+    it('drops spans when the exporter is not the Cloud exporter', async () => {
+      send.mockClear()
+      vi.mocked(telemetry.exporter).mockReturnValueOnce({ send } as any)
+
+      const res = await backendRequest('telemetry', '{"resourceSpans":[]}')
+
+      expect(res).toBeUndefined()
+      expect(send).not.toHaveBeenCalled()
+    })
+
     it('rejects any other backend request', async () => {
       send.mockClear()
 

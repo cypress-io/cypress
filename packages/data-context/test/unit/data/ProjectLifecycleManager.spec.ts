@@ -5,6 +5,7 @@ import fs from 'fs-extra'
 import os from 'os'
 import path from 'path'
 import { createTestDataContext } from '../helper'
+import { getError } from '@packages/errors'
 import type { FoundBrowser, FullConfig } from '@packages/types'
 
 const browsers = [
@@ -384,6 +385,29 @@ describe('ProjectLifecycleManager', () => {
       expect(ctx.coreData.cliBrowser).toEqual('electron')
       expect(ctx.coreData.activeBrowser).toEqual(expect.objectContaining({ name: 'electron' }))
       expect(ctx.actions.project.launchProject).toHaveBeenCalledTimes(1)
+    })
+
+    it('warns with the CypressError it gets when the cli --browser is not found', async () => {
+      const browserNotFound = getError('BROWSER_NOT_FOUND_BY_NAME', 'firefox', ['chrome', 'electron'])
+      const onWarning = vi.spyOn(ctx, 'onWarning')
+
+      vi.spyOn(ctx._apis.browserApi, 'ensureAndGetByNameOrPath').mockRejectedValue(browserNotFound)
+      ctx.coreData.cliBrowser = 'firefox'
+
+      await ctx.lifecycleManager.setInitialActiveBrowser()
+
+      expect(onWarning).toHaveBeenCalledWith(browserNotFound)
+    })
+
+    it('warns with an unexpected internal error when looking up the cli --browser fails otherwise', async () => {
+      const onWarning = vi.spyOn(ctx, 'onWarning')
+
+      vi.spyOn(ctx._apis.browserApi, 'ensureAndGetByNameOrPath').mockRejectedValue(new Error('EACCES: permission denied, open \'/usr/bin/firefox\''))
+      ctx.coreData.cliBrowser = 'firefox'
+
+      await ctx.lifecycleManager.setInitialActiveBrowser()
+
+      expect(onWarning).toHaveBeenCalledWith(expect.objectContaining({ type: 'UNEXPECTED_INTERNAL_ERROR' }))
     })
 
     describe('when the welcome screen has not been dismissed', () => {
