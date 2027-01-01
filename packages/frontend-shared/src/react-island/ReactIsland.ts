@@ -1,11 +1,15 @@
-import { defineComponent, h, inject, onBeforeUnmount, shallowRef, toRaw, unref, watchEffect } from 'vue'
+import { defineComponent, getCurrentInstance, h, inject, onBeforeUnmount, shallowRef, toRaw, unref, watchEffect } from 'vue'
 import type { PropType, Ref } from 'vue'
+import type { Router } from 'vue-router'
 import { createElement } from 'react'
 import type { ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { Root } from 'react-dom/client'
 import type { Client } from '@urql/core'
 import { Provider as UrqlProvider } from 'urql'
+import { HostContext } from '../react/host/HostContext'
+import type { HostServices } from '../react/host/HostContext'
+import { getVueRouterHost } from '../react/host/vueRouterHost'
 import { toRawDeep } from './toRawDeep'
 
 /**
@@ -24,6 +28,9 @@ import { toRawDeep } from './toRawDeep'
  * When the Vue app has installed urql with `app.use(urql, client)`, the island
  * renders inside urql's React `Provider` holding that Client, so React's
  * `useQuery`, `useMutation` and `useSubscription` share the Vue app's graphcache.
+ *
+ * It also provides `HostContext`, which backs `useAppRoute` and `useAppNavigate`
+ * with the Vue app's router, when it has one.
  */
 export const ReactIsland = defineComponent({
   name: 'ReactIsland',
@@ -45,12 +52,17 @@ export const ReactIsland = defineComponent({
     // `@urql/vue` provides its Client under this key, wrapped in a `ref`, which
     // makes the Client a reactive proxy, so it's unwrapped before React gets it.
     const urqlClient = inject<Ref<Client> | null>('$urql', null)
+    // Read from `$router` rather than injecting vue-router's `routerKey`, so an
+    // app without a router, such as Launchpad, doesn't bundle vue-router for it.
+    const router: Router | undefined = getCurrentInstance()?.appContext.config.globalProperties.$router
+    const host: HostServices = { router: router ? getVueRouterHost(toRaw(router)) : null }
 
     // `post` runs the first render once the host element is in the DOM
     const stop = watchEffect(() => {
       const component = createElement(toRaw(props.component), toRawDeep(props.props))
       const client = toRaw(unref(urqlClient))
-      const element = client ? createElement(UrqlProvider, { value: client }, component) : component
+      const withClient = client ? createElement(UrqlProvider, { value: client }, component) : component
+      const element = createElement(HostContext.Provider, { value: host }, withClient)
 
       if (!hostElement.value) {
         return
