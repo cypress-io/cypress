@@ -87,6 +87,15 @@ function renderReporter (
 
   if (!idoc) throw new Error('reporter iframe contentDocument unavailable')
 
+  // Firefox 147 and older load a new iframe's blank page in the background, then
+  // swap it in, deleting anything already in the iframe. `open()` cancels that load,
+  // so the reporter isn't deleted.
+  if (idoc.readyState !== 'complete') {
+    idoc.open()
+    idoc.write('<html><head></head><body></body></html>')
+    idoc.close()
+  }
+
   // clone the parent document's stylesheets (the reporter's own styles from
   // `cypress_runner.css` plus app-level resets like the Tailwind preflight)
   // and root classes so the reporter is styled exactly as it is when
