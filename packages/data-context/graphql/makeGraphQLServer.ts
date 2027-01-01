@@ -24,11 +24,13 @@ import { graphqlSchema } from './schema'
 import { debugGraphQLErrors } from '../src/util/debugGraphQLErrors'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
 import { execute, formatError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
-import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
+import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, ValidationRule } from 'graphql'
 
 const debug = debugLib(`cypress-verbose:graphql:operation`)
 const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
 const IS_DEVELOPMENT = process.env.CYPRESS_INTERNAL_ENV !== 'production'
+// TODO: turn on once the LocalSettings and CurrentProject query resolvers stop reading ctx.actions, which this would reject
+const GUARD_ACTIONS_IN_QUERIES = false
 
 let gqlSocketServer: SocketIONamespace
 let gqlServer: Server
@@ -426,7 +428,7 @@ function graphqlRequestContext (options: GraphQLRequestContextOptions) {
 
   const requestInfo: GraphQLRequestInfo = {
     app,
-    operation: (primaryOperation?.kind ?? 'query') as OperationTypeNode,
+    operation: primaryOperation?.operation ?? 'query',
     document: options.document,
     headers: options.req?.headers ?? {},
     variables: options.variables,
@@ -441,7 +443,7 @@ function graphqlRequestContext (options: GraphQLRequestContextOptions) {
         return requestInfo
       }
 
-      if (p === 'actions' && IS_DEVELOPMENT && requestInfo.operation === 'query') {
+      if (p === 'actions' && IS_DEVELOPMENT && GUARD_ACTIONS_IN_QUERIES && requestInfo.operation === 'query') {
         throw new Error(
           `Cannot access ctx.${p} within a query, only within mutations / outside of a GraphQL request\n` +
           `Seen in operation: ${requestInfo.operationName}`,
