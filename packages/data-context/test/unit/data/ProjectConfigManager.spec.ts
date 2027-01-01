@@ -6,6 +6,7 @@ import globby from 'globby'
 import { createTestDataContext } from '../helper'
 import { ProjectConfigManager } from '../../../src/data/ProjectConfigManager'
 import { EventRegistrar } from '../../../src/data/EventRegistrar'
+import { telemetry } from '@packages/telemetry'
 
 vi.mock('globby', async (importOriginal) => {
   const { default: actualGlobby } = await importOriginal<typeof import('globby')>()
@@ -115,6 +116,37 @@ describe('ProjectConfigManager', () => {
       await expect(configManager.destroy()).resolves.toBeUndefined()
 
       expect(eventRegistrar.hasNodeEvent('after:run')).toBe(false)
+    })
+  })
+
+  describe('#setupNodeEvents', () => {
+    const setupNodeEventsUntilTheIpcCall = async (exporter: object) => {
+      vi.spyOn(telemetry, 'exporter').mockReturnValue(exporter as any)
+      vi.spyOn(configManager, 'getFullInitialConfig').mockResolvedValue({ projectId: '7s5okt' } as any)
+
+      // @ts-expect-error - `_eventsIpc` is private
+      configManager._eventsIpc = { callSetupNodeEventsWithConfig: vi.fn().mockRejectedValue(new Error('setupNodeEvents stopped by the spec')), cleanupIpc: vi.fn() }
+      // @ts-expect-error - `_testingType` is private
+      configManager._testingType = 'e2e'
+
+      // @ts-expect-error - `setupNodeEvents` is private
+      await expect(configManager.setupNodeEvents({})).rejects.toThrow('setupNodeEvents stopped by the spec')
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('attaches the project id to the Cloud exporter', async () => {
+      const attachProjectId = vi.fn()
+
+      await setupNodeEventsUntilTheIpcCall({ send: vi.fn(), attachProjectId })
+
+      expect(attachProjectId).toHaveBeenCalledWith('7s5okt')
+    })
+
+    it('reaches the plugins process with an exporter that is not the Cloud exporter', async () => {
+      await setupNodeEventsUntilTheIpcCall({ send: vi.fn() })
     })
   })
 
