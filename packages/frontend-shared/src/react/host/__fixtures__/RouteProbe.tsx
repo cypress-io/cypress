@@ -69,3 +69,11 @@ export function GuardedRouteProbe () {
 export function GuardedNavigateProbe () {
   return <ShowError><NavigateProbe /></ShowError>
 }
+
+export function GuardedRouteProbeWithoutHost () {
+  return (
+    <HostContext.Provider value={null}>
+      <GuardedRouteProbe />
+    </HostContext.Provider>
+  )
+}
