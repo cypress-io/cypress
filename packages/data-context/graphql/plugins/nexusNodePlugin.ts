@@ -1,8 +1,6 @@
 import { plugin } from 'nexus'
 import type { FieldResolver } from 'nexus'
-
-// We know this is a valid node typename
-type $ValidatedByGraphQL = any
+import type { NexusGenAbstractTypeMembers } from '../../src/gen/nxs.gen'
 
 export const nodePlugin = plugin({
   name: 'NodePlugin',
@@ -10,19 +8,20 @@ export const nodePlugin = plugin({
     node?: (TypeName extends keyof NexusGenRootTypes ? keyof NexusGenRootTypes[TypeName] : never) | core.FieldResolver<TypeName, 'id'>`,
   onObjectDefinition (def, { node }) {
     if (node != null) {
+      const typeName = def.typeName as NexusGenAbstractTypeMembers['Node']
       let resolveFn: FieldResolver<string, string>
 
       if (typeof node === 'function') {
         resolveFn = (root, args, ctx, info) => {
           return ctx.makeId(
-            def.typeName as $ValidatedByGraphQL,
+            typeName,
             node(root, args, ctx, info),
           )
         }
       } else if (typeof node === 'string') {
         resolveFn = (root, args, ctx) => {
           return ctx.makeId(
-            def.typeName as $ValidatedByGraphQL,
+            typeName,
             assertNonNull(root[node]),
           )
         }
@@ -44,5 +43,5 @@ function assertNonNull<T> (val: T | null | undefined): T {
     throw new Error(`Expected val to be non-null. This should never happen`)
   }
 
-  return val as T
+  return val
 }

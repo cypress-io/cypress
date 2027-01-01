@@ -19,17 +19,18 @@ export function autoBindDebug<T extends object> (obj: T): T {
     return obj
   }
 
-  // Safe because it is only used to write own properties named after the prototype's methods
-  const instance = obj as Record<string, unknown>
-
   for (const [k, v] of Object.entries(Object.getOwnPropertyDescriptors(Object.getPrototypeOf(obj)))) {
     if (v.writable && typeof v.value === 'function') {
       const original = v.value
 
-      instance[k] = function (this: unknown, ...args: unknown[]) {
+      const installed = Reflect.set(obj, k, function (this: unknown, ...args: unknown[]) {
         debug(`calling %s with args %o`, k, args)
 
         return original.apply(this, args)
+      })
+
+      if (!installed) {
+        throw new TypeError(`Cannot install the trace wrapper for ${k} on ${obj.constructor.name}`)
       }
     }
   }

@@ -7,7 +7,7 @@ import cors from 'cors'
 import { corsOriginDelegate, isHostAllowed, isOriginAllowed } from './corsOriginDelegate'
 import { SocketIOServer } from '@packages/socket'
 import type { SocketIONamespace } from '@packages/socket'
-import type { IncomingHttpHeaders, Server } from 'http'
+import type { IncomingHttpHeaders, IncomingMessage, Server } from 'http'
 import { graphqlHTTP } from 'express-graphql'
 import serverDestroy from 'server-destroy'
 import send from 'send'
@@ -360,7 +360,7 @@ const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {
       graphiql: IS_DEVELOPMENT,
       validationRules,
       context: params && document ? graphqlRequestContext({
-        req: req as Request,
+        req,
         context,
         document,
         variables: params.variables,
@@ -407,7 +407,8 @@ export const tapGraphQLHTTP = makeGraphQLHTTP([tapOperationRule])
 
 interface GraphQLRequestContextOptions {
   app?: 'launchpad' | 'app'
-  req?: Request
+  // express-graphql types the request as a bare IncomingMessage, though express adds `originalUrl`
+  req?: IncomingMessage & Partial<Pick<Request, 'originalUrl'>>
   context: DataContext
   document: DocumentNode
   variables: Record<string, unknown> | null
@@ -420,7 +421,7 @@ interface GraphQLRequestContextOptions {
  * remote requests to operations needing to be refetched on the client.
  */
 function graphqlRequestContext (options: GraphQLRequestContextOptions) {
-  const app = options.app ?? (options.req?.originalUrl.startsWith('/__launchpad') ? 'launchpad' : 'app')
+  const app = options.app ?? (options.req?.originalUrl?.startsWith('/__launchpad') ? 'launchpad' : 'app')
 
   const primaryOperation = getPrimaryOperation(options.document)
 

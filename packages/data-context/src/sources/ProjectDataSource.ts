@@ -223,6 +223,9 @@ export function matchesAnySpecPattern (relativeSpecPath: string, specPattern: st
   return specPattern.some((s) => minimatch(posixPath, s))
 }
 
+// The `env` and `expose` fields are named as their own source, since each of their values carries its own
+type ResolvedConfigField = Omit<ResolvedFromConfig, 'from'> & { field: string, from: ResolvedFromConfig['from'] | 'expose' }
+
 export class ProjectDataSource {
   private _specWatcher: FSWatcher | null = null
   private _specs: SpecWithRelativeRoot[] = []
@@ -585,10 +588,10 @@ export class ProjectDataSource {
     }
   }
 
-  async getResolvedConfigFields (): Promise<ResolvedFromConfig[]> {
+  async getResolvedConfigFields (): Promise<ResolvedConfigField[]> {
     const config = this.ctx.lifecycleManager.loadedFullConfig?.resolved ?? {}
 
-    return Object.entries(config ?? {}).map(([key, value]) => {
+    return Object.entries(config).map(([key, value]): ResolvedConfigField => {
       if ((key === 'env' || key === 'expose') && value) {
         return {
           field: key,
@@ -599,7 +602,7 @@ export class ProjectDataSource {
       }
 
       return { ...value, field: key }
-    }) as ResolvedFromConfig[]
+    })
   }
 
   async getCodeGenCandidates (glob: string): Promise<FilePartsShape[]> {

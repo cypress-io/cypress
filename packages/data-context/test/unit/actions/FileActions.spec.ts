@@ -43,6 +43,24 @@ describe('FileActions', () => {
       expect(launchEditor).not.toHaveBeenCalled()
     })
 
+    it('does not throw when the file manager throws a value that is not an error', async () => {
+      ctx.coreData.localSettings.preferences.preferredEditorBinary = 'computer'
+      vi.mocked(ctx._apis.electronApi.showItemInFolder).mockImplementation(() => {
+        throw 'No application knows how to open the folder'
+      })
+
+      await expect(actions.openFile('cypress/e2e/spec.cy.ts')).resolves.toBeUndefined()
+    })
+
+    it('does not throw when the file manager throws an error', async () => {
+      ctx.coreData.localSettings.preferences.preferredEditorBinary = 'computer'
+      vi.mocked(ctx._apis.electronApi.showItemInFolder).mockImplementation(() => {
+        throw new Error('ENOENT: no such file or directory')
+      })
+
+      await expect(actions.openFile('cypress/e2e/spec.cy.ts')).resolves.toBeUndefined()
+    })
+
     it('does not launch an editor Cypress did not detect', async () => {
       ctx.coreData.localSettings.preferences.preferredEditorBinary = '/bin/sh'
 

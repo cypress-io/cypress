@@ -51,7 +51,7 @@ type AdditionalRemoteFieldProps<TypeName extends string, FieldName extends strin
   queryArgs: RemoteQueryArgsResolver<TypeName, FieldName, RemoteField>
 }
 
-export type RemoteQueryArgsResolver<TypeName extends string, FieldName extends string, RemoteField extends CloudQueryFields> = (
+type RemoteQueryArgsResolver<TypeName extends string, FieldName extends string, RemoteField extends CloudQueryFields> = (
   source: core.SourceValue<TypeName>,
   args: core.ArgsValue<TypeName, FieldName>,
   ctx: DataContext,
@@ -97,7 +97,8 @@ export const remoteFieldPlugin = plugin({
         <FieldName extends string, RemoteField extends Exclude<keyof CloudQuery, '__typename' | undefined>>(fieldName: FieldName, config: RemoteFieldDefinitionConfig<TypeName, FieldName, RemoteField>): void
       `,
       factory ({ typeName: parentTypeName, typeDef: t, args: factoryArgs, stage, builder, wrapping }) {
-        const [fieldName, fieldConfig] = factoryArgs as [string, RemoteFieldDefinitionConfig<any, any, any>]
+        const fieldName: string = factoryArgs[0]
+        const fieldConfig: RemoteFieldDefinitionConfig<any, any, any> = factoryArgs[1]
         const fieldType = `RemoteFetchable${fieldConfig.type}` as NexusGenAbstractTypeMembers['RemoteFetchable']
 
         if (!builder.hasType(fieldType)) {
@@ -120,7 +121,7 @@ export const remoteFieldPlugin = plugin({
         }
 
         t.field(fieldName, {
-          type: fieldType as any,
+          type: fieldType,
           description: fieldConfig.description ?? 'Wrapper for resolving remote data associated with this field',
           args: {
             ...fieldConfig.args ?? {},

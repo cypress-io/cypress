@@ -73,7 +73,7 @@ export class FileActions {
       try {
         this.ctx.actions.electron.showItemInFolder(absolute)
       } catch (err) {
-        this.ctx.debug('error opening file: %s', (err as Error).stack)
+        this.ctx.debug('error opening file: %s', err instanceof Error ? err.stack : String(err))
       }
 
       return

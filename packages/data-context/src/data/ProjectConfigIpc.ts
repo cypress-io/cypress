@@ -267,21 +267,19 @@ export class ProjectConfigIpc extends EventEmitter {
     const overrides = config[testingType] ?? {}
     const mergedConfig = { ...config, ...overrides }
 
-    // alphabetize config by keys
-    const orderedConfig = {} as Cypress.PluginConfigOptions
+    // Alphabetizes the config by key: Object.assign keeps the key order of its target
+    const orderedConfig = Object.assign(Object.fromEntries(Object.keys(mergedConfig).sort().map((key): [string, unknown] => [key, undefined])), mergedConfig)
 
-    Object.keys(mergedConfig).sort().forEach((key) => {
-      // Safe because `key` comes from `Object.keys(mergedConfig)`
-      Reflect.set(orderedConfig, key, mergedConfig[key as keyof typeof mergedConfig])
-    })
-
-    this.send('setupTestingType', testingType, {
+    // The testing-type overrides are typed as optional, so their keys can be undefined where PluginConfigOptions requires a value
+    const setupOptions = {
       ...orderedConfig,
       projectRoot: this.projectRoot,
       configFile: this.configFilePath,
       version: pkg.version,
       testingType,
-    })
+    } as Cypress.PluginConfigOptions
+
+    this.send('setupTestingType', testingType, setupOptions)
 
     return promise
   }

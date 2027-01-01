@@ -1,13 +1,13 @@
 import type { CombinedError } from '@urql/core'
 import { stringifyVariables } from '@urql/core'
 import type { NexusGenAbstractTypeMembers, NexusGenInterfaces, RemoteFetchableStatus } from '../gen/nxs.gen'
-import { visit, print, parseType } from 'graphql'
-import type { DocumentNode, FieldNode, GraphQLResolveInfo, SelectionNode, ArgumentNode, VariableDefinitionNode, TypeNode, ValueNode, VariableNode, GraphQLObjectType } from 'graphql'
+import { visit, print, parseType, isObjectType } from 'graphql'
+import type { DocumentNode, FieldNode, GraphQLResolveInfo, SelectionNode, ArgumentNode, VariableDefinitionNode, TypeNode, ValueNode, VariableNode } from 'graphql'
 import crypto from 'crypto'
 import _ from 'lodash'
 import type { DataContext } from '../DataContext'
 import { pathToArray } from 'graphql/jsutils/Path'
-import type { RemoteFieldDefinitionConfig, RemoteQueryArgsResolver } from '../../graphql/plugins'
+import type { RemoteFieldDefinitionConfig } from '../../graphql/plugins'
 import type { CloudExecuteQuery } from './CloudDataSource'
 import assert from 'assert'
 import type { RemoteFetchableShape } from '../../graphql/schemaTypes'
@@ -244,12 +244,17 @@ export class RemoteRequestDataSource {
         operationDef = this.#makeRemoteOperation(fieldConfig, ctx, info)
         if (!this.#operationRegistry.has(operationDef.operationHash)) {
           const FIELDS_TO_PUSH = ['id', 'status', 'error', 'data']
+          const parentType = info.schema.getType(fieldType)
+          const selections = info.fieldNodes[0]?.selectionSet?.selections
+
+          assert(isObjectType(parentType), `Expected ${fieldType} to be an object type`)
+          assert(selections, `Expected a selection for ${info.fieldName}`)
 
           const docBuilder = new DocumentNodeBuilder({
             isNode: true,
             isRemoteFetchable: true,
-            parentType: info.schema.getType(fieldType) as GraphQLObjectType,
-            fieldNodes: info.fieldNodes[0]?.selectionSet?.selections.filter((f) => f.kind === 'Field' && FIELDS_TO_PUSH.includes(f.name.value)) as FieldNode[],
+            parentType,
+            fieldNodes: selections.filter((f): f is FieldNode => f.kind === 'Field' && FIELDS_TO_PUSH.includes(f.name.value)),
             variableDefinitions: info.operation.variableDefinitions,
             operationName: info.operation.name?.value ?? info.fieldNodes.map((n) => n.name.value).sort().join('_'),
           })
@@ -261,7 +266,7 @@ export class RemoteRequestDataSource {
 
       const { operation, operationDoc, operationHash } = operationDef
       const operationVariables: Record<string, any> = {}
-      const queryArgs = fieldConfig.queryArgs as RemoteQueryArgsResolver<any, any, any>
+      const queryArgs = fieldConfig.queryArgs
 
       if (typeof queryArgs === 'function') {
         const queryArgResult = await queryArgs(source, args, ctx, info)
@@ -390,12 +395,12 @@ export class RemoteRequestDataSource {
   }
 
   #getDataFieldNodes (info: GraphQLResolveInfo) {
-    const dataSelection = info.fieldNodes[0]?.selectionSet?.selections.filter((s) => {
+    const dataSelection = info.fieldNodes[0]?.selectionSet?.selections.filter((s): s is FieldNode => {
       return s.kind === 'Field' && s.name.value === 'data'
-    }) as FieldNode[]
+    }) ?? []
 
     if (dataSelection.length > 1) {
-      throw new Error(`Cannot alias the data field, at ${dataSelection?.map(print)}`)
+      throw new Error(`Cannot alias the data field, at ${dataSelection.map(print)}`)
     }
 
     const selections = dataSelection[0]?.selectionSet?.selections
