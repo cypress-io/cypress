@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import path from 'path'
 import os from 'os'
 
+import { getBundleCacheContext } from '../../../../lib/cloud/bundles/bundle_cache_context'
 import { ensureWritableBundleCacheDir, getBundleCacheDir } from '../../../../lib/cloud/bundles/cache_root'
+import { hasCustomCacheFolder } from '../../../../lib/util/cypress-cache'
 
 const stubs = vi.hoisted(() => {
   return {
@@ -86,6 +88,26 @@ describe('getBundleCacheDir', () => {
     expect(getBundleCacheDir('studio')).not.toBe(path.resolve('bundles/studio'))
   })
 
+  describe('hasCustomCacheFolder', () => {
+    for (const key of ENV_KEYS) {
+      it(`is true when ${key} is set`, () => {
+        process.env[key] = '/tmp/cypress-cache-test'
+
+        expect(hasCustomCacheFolder()).toBe(true)
+      })
+    }
+
+    it('is false when no override is set', () => {
+      expect(hasCustomCacheFolder()).toBe(false)
+    })
+
+    it('is false for a whitespace-only override, which the cache root ignores', () => {
+      process.env.CYPRESS_CACHE_FOLDER = '   '
+
+      expect(hasCustomCacheFolder()).toBe(false)
+    })
+  })
+
   describe('ensureWritableBundleCacheDir', () => {
     const EACCES = () => Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' })
 
@@ -148,8 +170,52 @@ describe('getBundleCacheDir', () => {
       expect(await ensureWritableBundleCacheDir('studio')).toBe(fallback)
     })
 
-    it('rethrows errors that are not permission related', async () => {
+    // Messages captured from Node's recursive `mkdir` on a read-only mount and
+    // below a broken symlink.
+    for (const { code, message } of [
+      { code: 'ENOENT', message: `ENOENT: no such file or directory, mkdir '/a/Cypress/bundles'` },
+      { code: 'ENOTDIR', message: `ENOTDIR: not a directory, mkdir '/t/dangling'` },
+    ]) {
+      const primary = path.resolve('/tmp/cypress-cache-test/bundles/cy-prompt')
+      const fallback = path.join(os.tmpdir(), 'cypress-cache', 'bundles', 'cy-prompt')
+
+      it(`falls back when creating the cache dir fails with ${code}`, async () => {
+        process.env.CYPRESS_CACHE_FOLDER = '/tmp/cypress-cache-test'
+        stubs.ensureDir.mockImplementation(async (dir: string) => {
+          if (dir === primary) throw Object.assign(new Error(message), { code })
+        })
+
+        expect(await ensureWritableBundleCacheDir('cy-prompt')).toBe(fallback)
+      })
+
+      it(`surfaces the temp dir's error when it also fails with ${code}`, async () => {
+        process.env.CYPRESS_CACHE_FOLDER = '/tmp/cypress-cache-test'
+        const fallbackError = Object.assign(new Error(message), { code })
+
+        stubs.ensureDir.mockImplementation(async (dir: string) => {
+          throw dir === fallback ? fallbackError : Object.assign(new Error(message), { code })
+        })
+
+        await expect(ensureWritableBundleCacheDir('cy-prompt')).rejects.toBe(fallbackError)
+        expect(getBundleCacheContext(fallbackError)).toStrictEqual({ bundleCacheLocation: 'tmp-fallback', hasCustomCacheFolder: true })
+        expect(stubs.ensureDir.mock.calls).toStrictEqual([[primary], [fallback]])
+      })
+    }
+
+    it('falls back when the probe in an existing read-only cache dir fails with ENOENT', async () => {
       process.env.CYPRESS_CACHE_FOLDER = '/tmp/cypress-cache-test'
+      const primary = path.resolve('/tmp/cypress-cache-test/bundles/cy-prompt')
+
+      stubs.ensureDir.mockImplementation(async (dir: string) => {
+        if (dir.startsWith(`${primary}${path.sep}`)) {
+          throw Object.assign(new Error(`ENOENT: no such file or directory, mkdir '${dir}'`), { code: 'ENOENT' })
+        }
+      })
+
+      expect(await ensureWritableBundleCacheDir('cy-prompt')).toBe(path.join(os.tmpdir(), 'cypress-cache', 'bundles', 'cy-prompt'))
+    })
+
+    it('rethrows errors that do not mean the dir is unusable', async () => {
       stubs.ensureDir.mockRejectedValue(Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' }))
 
       let caught: any
@@ -161,6 +227,7 @@ describe('getBundleCacheDir', () => {
       }
 
       expect(caught?.code).toBe('ENOSPC')
+      expect(getBundleCacheContext(caught)).toStrictEqual({ bundleCacheLocation: 'primary-cache', hasCustomCacheFolder: false })
     })
   })
 })

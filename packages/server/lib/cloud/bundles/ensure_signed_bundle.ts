@@ -2,7 +2,8 @@ import { ensureDir, readFile, remove, writeFile } from 'fs-extra'
 import path from 'path'
 import Debug from 'debug'
 import { verifySignature } from '../encryption'
-import { ensureWritableBundleCacheDir, ensureWritableFallbackBundleCacheDir, getFallbackBundleCacheDir, isPermissionError } from './cache_root'
+import { withBundleCacheContext } from './bundle_cache_context'
+import { ensureWritableBundleCacheDir, ensureWritableFallbackBundleCacheDir, getFallbackBundleCacheDir, isUnusableDirError } from './cache_root'
 import { parseHashFromBundleUrl } from './parse_hash_from_bundle_url'
 import { sweepOrphanStaging } from './sweep_orphan_staging'
 import { streamDownloadVerifyExtract } from './stream_download_verify_extract'
@@ -31,7 +32,7 @@ const randomSuffix = (): string => Math.random().toString(36).substring(2, 15)
 // EBUSY is what renameAtomicWithRetry gives up on when a Windows antivirus or
 // indexer lock outlasts its short retries.
 const shouldFallBackToTmpDir = (err: unknown): err is NodeJS.ErrnoException => {
-  return isPermissionError(err) || (err instanceof Error && 'code' in err && err.code === 'EBUSY')
+  return isUnusableDirError(err) || (err instanceof Error && 'code' in err && err.code === 'EBUSY')
 }
 
 const ensureSignedBundleIn = async (baseDir: string, {
@@ -115,19 +116,22 @@ const ensureSignedBundleIn = async (baseDir: string, {
 export const ensureSignedBundle = async (options: EnsureSignedBundleOptions): Promise<EnsureSignedBundleResult> => {
   const { kind } = options
   const baseDir = await ensureWritableBundleCacheDir(kind)
+  const isFallback = baseDir === getFallbackBundleCacheDir(kind)
 
   try {
-    return await ensureSignedBundleIn(baseDir, options)
+    return await withBundleCacheContext(isFallback ? 'tmp-fallback' : 'primary-cache', () => ensureSignedBundleIn(baseDir, options))
   } catch (err) {
     // The cache dir passed the writability probe, but can still turn unwritable
     // afterwards (another process, a read-only remount, an antivirus or indexer
     // lock on Windows). Retry the whole attempt once in the OS temp dir rather
     // than failing — the staging dir lives under baseDir, so a partial publish
     // can't just be moved across, as the temp dir is often a different volume.
-    if (!shouldFallBackToTmpDir(err) || baseDir === getFallbackBundleCacheDir(kind)) throw err
+    if (!shouldFallBackToTmpDir(err) || isFallback) throw err
 
     debug('%s bundle write failed under %s (%s); retrying in OS temp dir', kind, baseDir, err.code)
 
-    return ensureSignedBundleIn(await ensureWritableFallbackBundleCacheDir(kind), options)
+    const fallbackDir = await ensureWritableFallbackBundleCacheDir(kind)
+
+    return withBundleCacheContext('tmp-fallback', () => ensureSignedBundleIn(fallbackDir, options))
   }
 }

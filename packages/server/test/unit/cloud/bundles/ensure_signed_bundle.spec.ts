@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ensureDir, mkdtemp, pathExists, readdir, readFile, remove, writeFile } from 'fs-extra'
 import os from 'os'
 import path from 'path'
+import { getBundleCacheContext } from '../../../../lib/cloud/bundles/bundle_cache_context'
 import { BundleError } from '../../../../lib/cloud/bundles/bundle_error'
 import { ensureSignedBundle as realEnsureSignedBundle } from '../../../../lib/cloud/bundles/ensure_signed_bundle'
 
@@ -310,7 +311,7 @@ describe('ensureSignedBundle', () => {
       }
     })
 
-    for (const code of ['EACCES', 'EPERM', 'EROFS', 'EBUSY']) {
+    for (const code of ['EACCES', 'EPERM', 'EROFS', 'ENOENT', 'ENOTDIR', 'EBUSY']) {
       it(`retries once in the OS temp dir on ${code} from a downstream write`, async () => {
         let calls = 0
         const { ensureSignedBundle, streamStub } = setup({
@@ -357,7 +358,7 @@ describe('ensureSignedBundle', () => {
       expect(streamStub).toHaveBeenCalledTimes(2)
     })
 
-    it('does not fall back on errors that are not permission related', async () => {
+    it('does not fall back on errors that do not mean the dir is unusable', async () => {
       const enospc = Object.assign(new Error('ENOSPC: no space left'), { code: 'ENOSPC' })
       const { ensureSignedBundle, streamStub } = setup({
         streamImpl: async () => {
@@ -374,6 +375,7 @@ describe('ensureSignedBundle', () => {
       }
 
       expect(caught).toBe(enospc)
+      expect(getBundleCacheContext(caught)).toStrictEqual({ bundleCacheLocation: 'primary-cache', hasCustomCacheFolder: true })
       expect(streamStub).toHaveBeenCalledOnce()
     })
 
@@ -395,6 +397,7 @@ describe('ensureSignedBundle', () => {
       }
 
       expect(caught).toBe(second)
+      expect(getBundleCacheContext(caught)).toStrictEqual({ bundleCacheLocation: 'tmp-fallback', hasCustomCacheFolder: true })
       expect(streamStub).toHaveBeenCalledTimes(2)
     })
 

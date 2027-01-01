@@ -35,8 +35,12 @@ const readEnvVar = (varName: string): string | undefined => {
   return undefined
 }
 
+const readCacheRootOverride = (): string | undefined => readEnvVar('CYPRESS_CACHE_FOLDER')
+
+export const hasCustomCacheFolder = (): boolean => Boolean(readCacheRootOverride())
+
 export const resolveCypressCacheRoot = (): string => {
-  const override = readEnvVar('CYPRESS_CACHE_FOLDER')
+  const override = readCacheRootOverride()
 
   if (override) {
     return path.resolve(initialCwd, untildify(override))
