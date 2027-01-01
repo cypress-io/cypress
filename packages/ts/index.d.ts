@@ -64,11 +64,3 @@ declare module 'launch-editor' {
   ): void
   export = launchEditor
 }
-
-declare module 'plist' {
-  interface Plist {
-    parse: (s: string) => any
-  }
-  const plist: Plist
-  export = plist
-}

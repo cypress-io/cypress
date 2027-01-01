@@ -3,9 +3,14 @@ import { notInstalledErr } from '../errors'
 import { utils } from '../utils'
 import fs from 'fs-extra'
 import path from 'path'
-import plist from 'plist'
+import { parse as parsePlistFile } from 'plist'
+import type { PlistValue } from 'plist'
 
 const debugVerbose = Debug('cypress-verbose:launcher:darwin:util')
+
+const isPlistDict = (val: PlistValue): val is { [key: string]: PlistValue } => {
+  return typeof val === 'object' && val !== null && !Array.isArray(val) && !(val instanceof Date) && !(val instanceof Uint8Array)
+}
 
 /** parses Info.plist file from given application and returns a property */
 function parsePlist (p: string, property: string): Promise<string> {
@@ -23,8 +28,10 @@ function parsePlist (p: string, property: string): Promise<string> {
 
   return fs
   .readFile(pl, 'utf8')
-  .then(plist.parse)
-  .then((val) => val[property])
+  // plist's XML parser rejects anything before the `<?xml` declaration, so
+  // leading whitespace would make an installed browser look missing
+  .then((contents) => parsePlistFile(contents.trimStart()))
+  .then((val) => isPlistDict(val) ? val[property] : undefined)
   .then(String) // explicitly convert value to String type
   .catch(failed) // to make TS compiler happy
 }
