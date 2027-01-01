@@ -16,7 +16,7 @@ function useHostRouter (hookName: string): HostRouter {
   return host.router
 }
 
-/** The current route. The component re-renders after each navigation that changes it. */
+/** Re-renders the component after each navigation that changes the route. */
 export function useAppRoute (): AppRoute {
   const router = useHostRouter('useAppRoute')
 

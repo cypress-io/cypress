@@ -37,5 +37,5 @@ export interface HostServices {
   router: HostRouter | null
 }
 
-/** `ReactIsland` provides this. Tests can render `HostContext.Provider` with fakes. */
+/** `ReactIsland` provides this. */
 export const HostContext = createContext<HostServices | null>(null)
