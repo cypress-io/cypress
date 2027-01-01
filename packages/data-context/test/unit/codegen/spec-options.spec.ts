@@ -232,6 +232,35 @@ describe('spec-options', () => {
             expect(`${result.overrideCodeGenDir}/${result.fileName}`).toEqual(expectedPath)
           })
         })
+
+        const reactComponents = [
+          { componentPath: 'src/Button.tsx', expectedPath: 'src/Button.cy.tsx' },
+          { componentPath: 'src/Header.jsx', expectedPath: 'src/Header.cy.jsx' },
+          { componentPath: 'src/Footer.js', expectedPath: 'src/Footer.cy.js' },
+          { componentPath: 'src/Card.mjs', expectedPath: 'src/Card.cy.js' },
+          { componentPath: 'src/Button.tsx', componentName: 'PrimaryButton', expectedPath: 'src/ButtonPrimaryButton.cy.tsx' },
+        ]
+
+        reactComponents.forEach(({ componentPath, componentName, expectedPath }) => {
+          it(`names the React spec for ${componentPath}${componentName ? ` exporting ${componentName}` : ''} ${expectedPath}`, async () => {
+            const testSpecOptions = new SpecOptions({
+              currentProject: 'path/to/myProject',
+              codeGenPath: `${tmpPath}/${componentPath}`,
+              codeGenType: 'component',
+              isDefaultSpecPattern: false,
+              // @ts-expect-error - an unresolved `CT_FRAMEWORKS` entry stands in for a resolved framework
+              framework: CT_FRAMEWORKS[2],
+              specPattern: ['src/**/*'],
+              specs: [],
+              componentName,
+            })
+
+            const result = await testSpecOptions.getCodeGenOptions()
+
+            expect(result.templateKey).toEqual('reactComponent')
+            expect(`${result.overrideCodeGenDir}/${result.fileName}`).toEqual(expectedPath)
+          })
+        })
       })
     })
 
