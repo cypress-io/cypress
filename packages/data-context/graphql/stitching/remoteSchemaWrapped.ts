@@ -1,4 +1,5 @@
 import { delegateToSchema } from '@graphql-tools/delegate'
+import type { SubschemaConfig } from '@graphql-tools/delegate'
 import { wrapSchema } from '@graphql-tools/wrap'
 import type { DataContext } from '../../src'
 import type { RequestPolicy } from '@urql/core'
@@ -21,6 +22,8 @@ export interface RemoteExecutionRoot {
   requestPolicy?: RequestPolicy
 }
 
+type RemoteExecutor = NonNullable<SubschemaConfig<any, any, any, DataContext>['executor']>
+
 // Takes the remote schema & wraps with an "executor", allowing us to delegate
 // queries we know should be executed against this server
 export const remoteSchemaWrapped = wrapSchema<DataContext>({
@@ -41,7 +44,8 @@ export const remoteSchemaWrapped = wrapSchema<DataContext>({
       })
     }
   },
-  executor: (obj) => {
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because graphql-tools' Executor lets each caller pick the result type, and this returns the Cloud's result for the operation it is given
+  executor: ((obj: Parameters<RemoteExecutor>[0]) => {
     const info = obj.info
 
     assert(obj.context?.cloud, 'Cannot execute without a DataContext')
@@ -54,7 +58,8 @@ export const remoteSchemaWrapped = wrapSchema<DataContext>({
     }
 
     const operationName = obj.context.cloud.makeOperationName(info)
-    const requestPolicy = ((obj.rootValue ?? {}) as RemoteExecutionRoot).requestPolicy ?? 'cache-first'
+    const rootValue: RemoteExecutionRoot = obj.rootValue ?? {}
+    const requestPolicy = rootValue.requestPolicy ?? 'cache-first'
 
     debug('executing: %j', { rootValue: obj.rootValue, operationName, requestPolicy })
 
@@ -63,7 +68,7 @@ export const remoteSchemaWrapped = wrapSchema<DataContext>({
         if (!node.name) {
           return {
             ...node, name: { kind: 'Name', value: operationName },
-          } as OperationDefinitionNode
+          } satisfies OperationDefinitionNode
         }
 
         return BREAK
@@ -89,6 +94,6 @@ export const remoteSchemaWrapped = wrapSchema<DataContext>({
           ctx: context,
         })
       },
-    }) as any
-  },
+    })
+  }) as RemoteExecutor,
 })

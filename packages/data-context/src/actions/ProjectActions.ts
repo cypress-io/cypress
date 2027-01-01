@@ -544,7 +544,7 @@ export class ProjectActions {
         }
       }
 
-      await browserStatusSubscription.return(undefined as any)
+      await browserStatusSubscription.return(undefined)
     }
 
     try {

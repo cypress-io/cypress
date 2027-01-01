@@ -22,11 +22,19 @@ function customizer (objValue: any, srcValue: any) {
   }
 }
 
+function assertAllowedState (value: unknown): asserts value is AllowedState {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new Error('Expected the preferences to be a JSON object')
+  }
+}
+
 export class LocalSettingsActions {
   constructor (private ctx: DataContext) {}
 
   async setPreferences (stringifiedJson: string, type: 'global' | 'project') {
-    const toJson = JSON.parse(stringifiedJson) as AllowedState
+    const toJson: unknown = JSON.parse(stringifiedJson)
+
+    assertAllowedState(toJson)
 
     if (toJson.preferredEditorBinary) {
       await this.ctx.coreData.localSettings.refreshing

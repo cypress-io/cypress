@@ -7,6 +7,7 @@ import { getDefaultSpecFileName } from '../util/files'
 import type { FileExtension } from '../util/files'
 import { toPosix } from '../util'
 import type { FoundSpec } from '@packages/types'
+import type templates from './templates'
 
 interface CodeGenOptions {
   codeGenPath: string
@@ -29,8 +30,18 @@ interface CodeGenOptions {
 //   Button.foo.js  -> Button.foo-copy-1.js
 export const expectedSpecExtensions = ['.cy', '.spec', '.test', '-spec', '-test', '_spec']
 
-type ComponentExtension = `.cy.${'js' | 'ts' | 'jsx' | 'tsx'}`
-type TemplateKey = 'e2e' | 'componentEmpty' | 'vueComponent' | 'reactComponent'
+type ComponentExtension = `.cy.${FileExtension}`
+type TemplateKey = keyof typeof templates
+
+const FILE_EXTENSIONS: readonly FileExtension[] = ['js', 'ts', 'jsx', 'tsx']
+
+function isFileExtension (ext: string): ext is FileExtension {
+  return FILE_EXTENSIONS.some((fileExtension) => fileExtension === ext)
+}
+
+function isComponentExtension (ext: string): ext is ComponentExtension {
+  return FILE_EXTENSIONS.some((fileExtension) => `.cy.${fileExtension}` === ext)
+}
 export class SpecOptions {
   private parsedPath: ParsedPath
 
@@ -46,7 +57,7 @@ export class SpecOptions {
     return {
       codeGenType: this.options.codeGenType,
       fileName: await this.buildFileName(),
-      templateKey: this.options.codeGenType as TemplateKey,
+      templateKey: this.options.codeGenType satisfies TemplateKey,
       overrideCodeGenDir: '',
     }
   }
@@ -104,7 +115,7 @@ export class SpecOptions {
       componentName,
       componentPath,
       fileName: await this.buildComponentSpecFilename(extension, parsedSpecPath),
-      templateKey: 'vueComponent' as TemplateKey,
+      templateKey: 'vueComponent' as const,
       overrideCodeGenDir: parsedSpecPath?.dir,
     }
   }
@@ -112,6 +123,8 @@ export class SpecOptions {
   private async getReactSpecOptions () {
     // For React specs, use the component name that the user selected. Otherwise fall back to the component file name.
     const componentName = this.options.componentName || this.parsedPath.name
+    // `Button.tsx` has the extension `.tsx`, while a FileExtension is `tsx`
+    const fileExtension = this.parsedPath.ext.slice(1)
 
     let parsedSpecPath: ParsedPath | undefined
 
@@ -120,7 +133,7 @@ export class SpecOptions {
       parsedSpecPath = path.parse(await getDefaultSpecFileName({
         currentProject: this.options.currentProject,
         testingType: 'component',
-        fileExtensionToUse: this.parsedPath.ext as FileExtension,
+        fileExtensionToUse: isFileExtension(fileExtension) ? fileExtension : 'js',
         specPattern: this.options.specPattern,
         name: componentName,
         specs: this.options.specs }))
@@ -137,7 +150,7 @@ export class SpecOptions {
       componentPath: `${componentPath.dir}/${componentPath.name}`,
       // If the component name and file name are different, the spec file should be combined (ex: SpecNameComponentName.cy.xx)
       fileName: await this.buildComponentSpecFilename(extension, parsedSpecPath, uniq([this.parsedPath.name, componentName]).join('')),
-      templateKey: 'reactComponent' as TemplateKey,
+      templateKey: 'reactComponent' as const,
       overrideCodeGenDir: parsedSpecPath?.dir,
       isDefault: this.options.isDefault,
     }
@@ -150,11 +163,10 @@ export class SpecOptions {
 
       return ['lang="ts"', 'lang="typescript"'].some((lang) => fileContent.includes(lang)) ? '.cy.ts' : '.cy.js'
     } catch (e) {
-      const validExtensions = ['cy.js', '.cy.jsx', '.cy.ts', '.cy.tsx']
       const possibleExtension = this.parsedPath.ext
 
-      if (validExtensions.includes(possibleExtension)) {
-        return possibleExtension as ComponentExtension
+      if (isComponentExtension(possibleExtension)) {
+        return possibleExtension
       }
 
       return '.cy.js'

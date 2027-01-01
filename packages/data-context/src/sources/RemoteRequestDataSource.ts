@@ -1,13 +1,13 @@
 import type { CombinedError } from '@urql/core'
 import { stringifyVariables } from '@urql/core'
 import type { NexusGenAbstractTypeMembers, NexusGenInterfaces, RemoteFetchableStatus } from '../gen/nxs.gen'
-import { visit, print, parseType } from 'graphql'
-import type { DocumentNode, FieldNode, GraphQLResolveInfo, SelectionNode, ArgumentNode, VariableDefinitionNode, TypeNode, ValueNode, VariableNode, GraphQLObjectType } from 'graphql'
+import { visit, print, parseType, isObjectType } from 'graphql'
+import type { DocumentNode, FieldNode, GraphQLResolveInfo, SelectionNode, ArgumentNode, VariableDefinitionNode, TypeNode, ValueNode, VariableNode } from 'graphql'
 import crypto from 'crypto'
 import _ from 'lodash'
 import type { DataContext } from '../DataContext'
 import { pathToArray } from 'graphql/jsutils/Path'
-import type { RemoteFieldDefinitionConfig, RemoteQueryArgsResolver } from '../../graphql/plugins'
+import type { RemoteFieldDefinitionConfig } from '../../graphql/plugins'
 import type { CloudExecuteQuery } from './CloudDataSource'
 import assert from 'assert'
 import type { RemoteFetchableShape } from '../../graphql/schemaTypes'
@@ -26,6 +26,7 @@ interface MaybeLoadRemoteFetchable extends CloudExecuteQuery {
 }
 
 interface OperationDefinition {
+  fieldType: NexusGenAbstractTypeMembers['RemoteFetchable']
   operation: string
   operationDoc: DocumentNode
   operationHash: string
@@ -52,15 +53,15 @@ export class RemoteRequestDataSource {
     const { name, operationHash, operationVariables } = this.unpackFetchableNodeId(id)
     const operationResult = this.#operationRegistry.get(operationHash)
 
-    if (!operationResult) {
+    if (!operationResult || operationResult.fieldType !== name) {
       return Promise.reject(`Unable to execute RemoteFetchable for ${atob(id)}, are you sure you're using an ID that already came back from a resolved query?`)
     }
 
-    const { operation, operationDoc, remoteQueryField } = operationResult
+    const { fieldType, operation, operationDoc, remoteQueryField } = operationResult
 
     return this.#maybeResolveFetchable({
       ctx,
-      __typename: name as NexusGenAbstractTypeMembers['RemoteFetchable'],
+      __typename: fieldType,
       id,
       operation,
       operationDoc,
@@ -206,7 +207,12 @@ export class RemoteRequestDataSource {
 
   unpackFetchableNodeId (id: string) {
     const bufferString = this.#atob(id)
-    const [name, operationHash, encodedArgs] = bufferString.split(':') as [string, string, string]
+    const [name, operationHash, encodedArgs] = bufferString.split(':')
+
+    if (name === undefined || operationHash === undefined || encodedArgs === undefined) {
+      throw new Error(`Expected a RemoteFetchable id, saw ${bufferString}`)
+    }
+
     const operationVariables = JSON.parse(this.#atob(encodedArgs))
 
     return {
@@ -229,27 +235,31 @@ export class RemoteRequestDataSource {
   }
 
   batchResolveRemoteFields (
+    fieldType: NexusGenAbstractTypeMembers['RemoteFetchable'],
     fieldConfig: RemoteFieldDefinitionConfig<any, any, any>,
     sources: readonly any[],
     args: any,
     ctx: DataContext,
     info: GraphQLResolveInfo,
   ) {
-    const fieldType = `RemoteFetchable${fieldConfig.type}` as NexusGenAbstractTypeMembers['RemoteFetchable']
-
     let operationDef: OperationDefinition | null = null
 
     return sources.map(async (source, i): Promise<NexusGenInterfaces['RemoteFetchable'] | null> => {
       if (!operationDef) {
-        operationDef = this.#makeRemoteOperation(fieldConfig, ctx, info)
+        operationDef = this.#makeRemoteOperation(fieldType, fieldConfig, ctx, info)
         if (!this.#operationRegistry.has(operationDef.operationHash)) {
           const FIELDS_TO_PUSH = ['id', 'status', 'error', 'data']
+          const parentType = info.schema.getType(fieldType)
+          const selections = info.fieldNodes[0]?.selectionSet?.selections
+
+          assert(isObjectType(parentType), `Expected ${fieldType} to be an object type`)
+          assert(selections, `Expected a selection for ${info.fieldName}`)
 
           const docBuilder = new DocumentNodeBuilder({
             isNode: true,
             isRemoteFetchable: true,
-            parentType: info.schema.getType(fieldType) as GraphQLObjectType,
-            fieldNodes: info.fieldNodes[0]?.selectionSet?.selections.filter((f) => f.kind === 'Field' && FIELDS_TO_PUSH.includes(f.name.value)) as FieldNode[],
+            parentType,
+            fieldNodes: selections.filter((f): f is FieldNode => f.kind === 'Field' && FIELDS_TO_PUSH.includes(f.name.value)),
             variableDefinitions: info.operation.variableDefinitions,
             operationName: info.operation.name?.value ?? info.fieldNodes.map((n) => n.name.value).sort().join('_'),
           })
@@ -261,7 +271,7 @@ export class RemoteRequestDataSource {
 
       const { operation, operationDoc, operationHash } = operationDef
       const operationVariables: Record<string, any> = {}
-      const queryArgs = fieldConfig.queryArgs as RemoteQueryArgsResolver<any, any, any>
+      const queryArgs = fieldConfig.queryArgs
 
       if (typeof queryArgs === 'function') {
         const queryArgResult = await queryArgs(source, args, ctx, info)
@@ -304,7 +314,7 @@ export class RemoteRequestDataSource {
     })
   }
 
-  #makeRemoteOperation (fieldConfig: RemoteFieldDefinitionConfig<any, any, any>, ctx: DataContext, info: GraphQLResolveInfo): OperationDefinition {
+  #makeRemoteOperation (fieldType: NexusGenAbstractTypeMembers['RemoteFetchable'], fieldConfig: RemoteFieldDefinitionConfig<any, any, any>, ctx: DataContext, info: GraphQLResolveInfo): OperationDefinition {
     const fieldNodes = this.#getDataFieldNodes(info)
     const referencedVariableValues = this.#getReferencedVariables(fieldNodes, info.operation.variableDefinitions ?? [])
 
@@ -357,6 +367,7 @@ export class RemoteRequestDataSource {
     const operationHash = this.#sha1(operation)
 
     return {
+      fieldType,
       operation,
       operationDoc,
       operationHash,
@@ -390,12 +401,12 @@ export class RemoteRequestDataSource {
   }
 
   #getDataFieldNodes (info: GraphQLResolveInfo) {
-    const dataSelection = info.fieldNodes[0]?.selectionSet?.selections.filter((s) => {
+    const dataSelection = info.fieldNodes[0]?.selectionSet?.selections.filter((s): s is FieldNode => {
       return s.kind === 'Field' && s.name.value === 'data'
-    }) as FieldNode[]
+    }) ?? []
 
     if (dataSelection.length > 1) {
-      throw new Error(`Cannot alias the data field, at ${dataSelection?.map(print)}`)
+      throw new Error(`Cannot alias the data field, at ${dataSelection.map(print)}`)
     }
 
     const selections = dataSelection[0]?.selectionSet?.selections

@@ -1,3 +1,4 @@
+import { NotifyCompletionStatuses } from '@packages/types/src/preferences'
 import type { NotifyWhenRunCompletes } from '@packages/types/src/preferences'
 import type { DataContext } from '..'
 import debugLib from 'debug'
@@ -5,6 +6,10 @@ import assert from 'assert'
 import type { RelevantRunInfo } from '../gen/graphcache-config.gen'
 
 const debug = debugLib('cypress:data-context:NotificationActions')
+
+function isNotifyWhenRunCompletes (status: string): status is NotifyWhenRunCompletes {
+  return NotifyCompletionStatuses.some((completionStatus) => completionStatus === status)
+}
 
 export class NotificationActions {
   constructor (private ctx: DataContext) { }
@@ -62,7 +67,12 @@ export class NotificationActions {
     }
 
     // If it has a status that isn't RUNNING, it must be done, whether it completed with failure, via cancelation, or other.
-    void this.sendRunCompletedNotification(newRun, newRun.status.toLowerCase() as NotifyWhenRunCompletes)
+    const status = newRun.status.toLowerCase()
+
+    // No preference can name another status, such as `timedout`, so it never notifies
+    if (isNotifyWhenRunCompletes(status)) {
+      void this.sendRunCompletedNotification(newRun, status)
+    }
   }
 
   async #showRunNotification (body: string, run: RelevantRunInfo) {

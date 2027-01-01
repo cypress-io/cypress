@@ -1,4 +1,4 @@
-import { baseConfig, graphqlConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, regexpConfig, undeclaredWorkspaceImports, vitestConfig } from '@packages/eslint-config'
+import { baseConfig, graphqlConfig, jsonConfig, nodeConfig, noFloatingPromisesConfig, noTypeAssertionsConfig, regexpConfig, undeclaredWorkspaceImports, vitestConfig } from '@packages/eslint-config'
 
 export default [
   ...baseConfig,
@@ -15,6 +15,7 @@ export default [
       },
     },
   },
+  noTypeAssertionsConfig(['src/**', 'graphql/**']),
   noFloatingPromisesConfig(['src/**/*.ts', 'graphql/**/*.ts']),
   {
     // Tests and build scripts may use sync fs and the other APIs restricted in shipped code

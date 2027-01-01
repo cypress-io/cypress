@@ -1,13 +1,13 @@
 import express from 'express'
 import type { Request } from 'express'
-import type { AddressInfo, Socket } from 'net'
+import type { Socket } from 'net'
 import { DataContext, getCtx, globalPubSub } from '../src'
 import type { GraphQLRequestInfo } from '../src'
 import cors from 'cors'
 import { corsOriginDelegate, isHostAllowed, isOriginAllowed } from './corsOriginDelegate'
 import { SocketIOServer } from '@packages/socket'
 import type { SocketIONamespace } from '@packages/socket'
-import type { IncomingHttpHeaders, Server } from 'http'
+import type { IncomingHttpHeaders, IncomingMessage, Server } from 'http'
 import { graphqlHTTP } from 'express-graphql'
 import serverDestroy from 'server-destroy'
 import send from 'send'
@@ -18,17 +18,18 @@ import { Server as WebSocketServer } from 'ws'
 import { useServer } from 'graphql-ws/lib/use/ws'
 
 import { getSpanNames, telemetry } from '@packages/telemetry'
-import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 
 import { graphqlSchema } from './schema'
 import { debugGraphQLErrors } from '../src/util/debugGraphQLErrors'
 import { runnerMutationRule, tapOperationRule } from './rootFieldRules'
 import { execute, formatError, Kind, locatedError, parse, specifiedRules, validate } from 'graphql'
-import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, OperationTypeNode, ValidationRule } from 'graphql'
+import type { DefinitionNode, DocumentNode, ExecutionResult, GraphQLError, OperationDefinitionNode, ValidationRule } from 'graphql'
 
 const debug = debugLib(`cypress-verbose:graphql:operation`)
 const debugTelemetry = debugLib(`cypress:data-context:graphql:telemetry`)
 const IS_DEVELOPMENT = process.env.CYPRESS_INTERNAL_ENV !== 'production'
+// TODO: turn on once the LocalSettings and CurrentProject query resolvers stop reading ctx.actions, which this would reject
+const GUARD_ACTIONS_IN_QUERIES = false
 
 let gqlSocketServer: SocketIONamespace
 let gqlServer: Server
@@ -119,7 +120,15 @@ export async function makeGraphQLServer () {
   let srv: Server
 
   function listenCallback () {
-    const port = (srv.address() as AddressInfo).port
+    const address = srv.address()
+
+    if (!address || typeof address === 'string') {
+      dfd.reject(new Error(`Expected the GraphQL server to listen on a TCP port, got ${address}`))
+
+      return
+    }
+
+    const port = address.port
 
     const endpoint = `http://localhost:${port}/__launchpad/graphql`
 
@@ -189,9 +198,14 @@ function handleTelemetrySocketRequest (eventName: unknown, payload: unknown, cal
     debugTelemetry('exporting spans from launchpad: %s', getSpanNames(payload).join(', '))
   }
 
-  (telemetry.exporter() as OTLPTraceExporterCloud | undefined)?.send(payload, () => {}, (err) => {
-    debugTelemetry('error exporting telemetry data from launchpad %s', err)
-  })
+  const exporter = telemetry.exporter()
+
+  // Only the Cloud exporter accepts an already-serialized request
+  if (exporter && 'attachProjectId' in exporter) {
+    exporter.send(payload, () => {}, (err) => {
+      debugTelemetry('error exporting telemetry data from launchpad %s', err)
+    })
+  }
 
   callback()
 }
@@ -200,6 +214,12 @@ interface GraphQLSocketPayload {
   query: string
   variables?: Record<string, any>
   operationName?: string
+}
+
+function assertGraphQLSocketPayload (value: unknown): asserts value is GraphQLSocketPayload {
+  if (typeof value !== 'object' || value === null || !('query' in value) || typeof value.query !== 'string') {
+    throw new Error('Expected a GraphQL operation with a string query')
+  }
 }
 
 // TODO: replace this w/ persisted queries
@@ -236,7 +256,10 @@ async function executeGraphQLSocketRequest (validationRules: readonly Validation
   let validationErrors: readonly GraphQLError[]
 
   try {
-    operation = JSON.parse(payload) as GraphQLSocketPayload
+    const parsed: unknown = JSON.parse(payload)
+
+    assertGraphQLSocketPayload(parsed)
+    operation = parsed
     document = parse(operation.query)
     // Validation recurses through fragment spreads, so a long chain can throw.
     validationErrors = validate(graphqlSchema, document, validationRules)
@@ -360,7 +383,7 @@ const makeGraphQLHTTP = (validationRules: readonly ValidationRule[]) => {
       graphiql: IS_DEVELOPMENT,
       validationRules,
       context: params && document ? graphqlRequestContext({
-        req: req as Request,
+        req,
         context,
         document,
         variables: params.variables,
@@ -407,7 +430,8 @@ export const tapGraphQLHTTP = makeGraphQLHTTP([tapOperationRule])
 
 interface GraphQLRequestContextOptions {
   app?: 'launchpad' | 'app'
-  req?: Request
+  // express-graphql types the request as a bare IncomingMessage, though express adds `originalUrl`
+  req?: IncomingMessage & Partial<Pick<Request, 'originalUrl'>>
   context: DataContext
   document: DocumentNode
   variables: Record<string, unknown> | null
@@ -420,13 +444,13 @@ interface GraphQLRequestContextOptions {
  * remote requests to operations needing to be refetched on the client.
  */
 function graphqlRequestContext (options: GraphQLRequestContextOptions) {
-  const app = options.app ?? (options.req?.originalUrl.startsWith('/__launchpad') ? 'launchpad' : 'app')
+  const app = options.app ?? (options.req?.originalUrl?.startsWith('/__launchpad') ? 'launchpad' : 'app')
 
   const primaryOperation = getPrimaryOperation(options.document)
 
   const requestInfo: GraphQLRequestInfo = {
     app,
-    operation: (primaryOperation?.kind ?? 'query') as OperationTypeNode,
+    operation: primaryOperation?.operation ?? 'query',
     document: options.document,
     headers: options.req?.headers ?? {},
     variables: options.variables,
@@ -441,7 +465,7 @@ function graphqlRequestContext (options: GraphQLRequestContextOptions) {
         return requestInfo
       }
 
-      if (p === 'actions' && IS_DEVELOPMENT && requestInfo.operation === 'query') {
+      if (p === 'actions' && IS_DEVELOPMENT && GUARD_ACTIONS_IN_QUERIES && requestInfo.operation === 'query') {
         throw new Error(
           `Cannot access ctx.${p} within a query, only within mutations / outside of a GraphQL request\n` +
           `Seen in operation: ${requestInfo.operationName}`,

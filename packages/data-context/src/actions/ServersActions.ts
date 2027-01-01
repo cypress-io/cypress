@@ -1,6 +1,5 @@
 import util from 'util'
 
-import type { AddressInfo } from 'net'
 import type { Server } from 'http'
 import type { SocketIONamespace, SocketIOServer, CDPSocketServer } from '@packages/socket'
 import type { DataContext } from '..'
@@ -28,9 +27,15 @@ export class ServersActions {
   }
 
   setGqlServer (srv: Server) {
+    const address = srv.address()
+
+    if (!address || typeof address === 'string') {
+      throw new Error(`Expected the GraphQL server to listen on a TCP port, got ${address}`)
+    }
+
     this.ctx.update((d) => {
       d.servers.gqlServer = srv
-      d.servers.gqlServerPort = (srv.address() as AddressInfo).port
+      d.servers.gqlServerPort = address.port
     })
   }
 

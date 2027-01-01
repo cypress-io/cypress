@@ -49,7 +49,8 @@ export class FileDataSource implements ConfigGlobSource {
   }
 
   async getFilesByGlob (cwd: string, glob: string | string[], globOptions: GlobOptions = {}): Promise<string[]> {
-    const globs = ([] as string[]).concat(glob).map((globPattern) => {
+    const globPatterns = Array.isArray(glob) ? glob : [glob]
+    const globs = globPatterns.map((globPattern) => {
       const workingDirectoryPrefix = path.join(cwd, path.sep)
 
       // If the pattern includes the working directory, we strip it from the pattern.
@@ -63,7 +64,7 @@ export class FileDataSource implements ConfigGlobSource {
       return globPattern
     })
 
-    const nodeModulesInGlobPath = ([] as string[]).concat(glob).some((globPattern) => globPattern.includes('node_modules'))
+    const nodeModulesInGlobPath = globPatterns.some((globPattern) => globPattern.includes('node_modules'))
     const ignoreNodeModules = !!((cwd.includes('node_modules') || nodeModulesInGlobPath))
     const ignoreGlob = (globOptions.ignore ?? []).concat(ignoreNodeModules ? [] : '**/node_modules/**')
 

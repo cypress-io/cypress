@@ -20,7 +20,7 @@ describe('makeGraphQLServer with telemetry enabled', () => {
     process.env.CYPRESS_INTERNAL_ENABLE_TELEMETRY = 'true'
 
     send = vi.fn()
-    vi.spyOn(telemetry, 'exporter').mockReturnValue({ send } as any)
+    vi.spyOn(telemetry, 'exporter').mockReturnValue({ send, attachProjectId: vi.fn() } as any)
 
     ctx = createTestDataContext('open')
     setCtx(ctx)

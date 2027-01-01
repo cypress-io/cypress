@@ -33,7 +33,7 @@ export class GraphQLDataSource {
   readonly RESOLVED_SOURCE = RESOLVED_SOURCE
 
   resolveNode (nodeId: string, ctx: DataContext, info: GraphQLResolveInfo) {
-    const [typeName] = this.#base64Decode(nodeId).split(':') as [NexusGenAbstractTypeMembers['Node'], string]
+    const [typeName] = this.#base64Decode(nodeId).split(':')
 
     if (typeName?.startsWith('Cloud')) {
       return this.#delegateNodeToCloud(nodeId, ctx, info)
@@ -69,7 +69,7 @@ export class GraphQLDataSource {
       return visit(node, {
         Field (node) {
           if (node.name.value === 'node') {
-            return { ...node, name: { kind: 'Name', value: 'cloudNode' } } as FieldNode
+            return { ...node, name: { kind: 'Name', value: 'cloudNode' } } satisfies FieldNode
           }
 
           return

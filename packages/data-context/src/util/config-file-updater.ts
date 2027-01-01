@@ -1,5 +1,4 @@
 import { parse } from '@babel/parser'
-import type { File } from '@babel/types'
 import type { NodePath } from 'ast-types/lib/node-path'
 import { visit } from 'recast'
 import type { namedTypes } from 'ast-types'
@@ -38,7 +37,7 @@ export async function insertValueInJSString (fileContents: string, obj: Record<s
       && nodePath.node.callee.type === 'Identifier') {
       const functionName = nodePath.node.callee.name
 
-      if (isDefineConfigFunction(ast as File, functionName)) {
+      if (isDefineConfigFunction(ast, functionName)) {
         return handleExport(nodePath.get('arguments', 0))
       }
     }
@@ -99,7 +98,7 @@ export async function insertValueInJSString (fileContents: string, obj: Record<s
   return resultCode + fileContents.slice(nextStartingIndex)
 }
 
-function isDefineConfigFunction (ast: File, functionName: string): boolean {
+function isDefineConfigFunction (ast: Parameters<typeof visit>[0], functionName: string): boolean {
   let value = false
 
   visit(ast, {
@@ -117,8 +116,8 @@ function isDefineConfigFunction (ast: File, functionName: string): boolean {
               && prop.key.name === 'defineConfig'
           })
 
-          if (defineConfigFunctionNode) {
-            value = (defineConfigFunctionNode as any).value?.name === functionName
+          if (defineConfigFunctionNode?.type === 'ObjectProperty') {
+            value = defineConfigFunctionNode.value.type === 'Identifier' && defineConfigFunctionNode.value.name === functionName
           }
         }
       }
@@ -134,8 +133,8 @@ function isDefineConfigFunction (ast: File, functionName: string): boolean {
             && specifier.imported.name === 'defineConfig'
         })
 
-        if (defineConfigFunctionNode) {
-          value = (defineConfigFunctionNode as any).local?.name === functionName
+        if (defineConfigFunctionNode?.type === 'ImportSpecifier') {
+          value = defineConfigFunctionNode.local?.name === functionName
         }
       }
 
@@ -153,7 +152,7 @@ function setRootKeysSplicers (
   lineStartSpacer: string,
   errors: ErrorObj,
 ) {
-  const objectLiteralStartIndex = (objectLiteralNode as any).start + 1
+  const objectLiteralStartIndex = getSourceRange(objectLiteralNode).start + 1
   // add values
   const objKeys = Object.keys(obj).filter((key) => ['boolean', 'number', 'string'].includes(typeof obj[key]))
 
@@ -200,7 +199,7 @@ function setSubKeysSplicers (
   parentLineStartSpacer: string,
   errors: ErrorObj,
 ) {
-  const objectLiteralStartIndex = (objectLiteralNode as any).start + 1
+  const objectLiteralStartIndex = getSourceRange(objectLiteralNode).start + 1
 
   const keysToUpdateWithObjects: string[] = []
 
@@ -273,8 +272,7 @@ function setSplicerToUpdateProperty (splicers: Splicer[],
   errors: ErrorObj) {
   if (propertyToUpdate && (isPrimitive(propertyToUpdate.value) || isUndefinedOrNull(propertyToUpdate.value))) {
     splicers.push({
-      start: (propertyToUpdate.value as any).start,
-      end: (propertyToUpdate.value as any).end,
+      ...getSourceRange(propertyToUpdate.value),
       replaceString: toLiteral(updatedValue),
     })
   } else {
@@ -284,10 +282,19 @@ function setSplicerToUpdateProperty (splicers: Splicer[],
 }
 
 function propertyFromKey (objectLiteralNode: namedTypes.ObjectExpression | undefined, key: string): namedTypes.ObjectProperty | undefined {
-  return objectLiteralNode?.properties.find((prop) => {
+  return objectLiteralNode?.properties.find((prop): prop is namedTypes.ObjectProperty => {
     return prop.type === 'ObjectProperty'
       && matchKey(prop, key)
-  }) as namedTypes.ObjectProperty
+  })
+}
+
+// ast-types leaves out the source offsets that @babel/parser records on every node
+function getSourceRange (node: object): { start: number, end: number } {
+  if (!('start' in node) || typeof node.start !== 'number' || !('end' in node) || typeof node.end !== 'number') {
+    throw new Error('Expected the config file node to record where it is in the source')
+  }
+
+  return { start: node.start, end: node.end }
 }
 
 function isPrimitive (value: NodePath['node']): value is namedTypes.NumericLiteral | namedTypes.StringLiteral | namedTypes.BooleanLiteral {

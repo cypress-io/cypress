@@ -51,7 +51,7 @@ type AdditionalRemoteFieldProps<TypeName extends string, FieldName extends strin
   queryArgs: RemoteQueryArgsResolver<TypeName, FieldName, RemoteField>
 }
 
-export type RemoteQueryArgsResolver<TypeName extends string, FieldName extends string, RemoteField extends CloudQueryFields> = (
+type RemoteQueryArgsResolver<TypeName extends string, FieldName extends string, RemoteField extends CloudQueryFields> = (
   source: core.SourceValue<TypeName>,
   args: core.ArgsValue<TypeName, FieldName>,
   ctx: DataContext,
@@ -97,7 +97,9 @@ export const remoteFieldPlugin = plugin({
         <FieldName extends string, RemoteField extends Exclude<keyof CloudQuery, '__typename' | undefined>>(fieldName: FieldName, config: RemoteFieldDefinitionConfig<TypeName, FieldName, RemoteField>): void
       `,
       factory ({ typeName: parentTypeName, typeDef: t, args: factoryArgs, stage, builder, wrapping }) {
-        const [fieldName, fieldConfig] = factoryArgs as [string, RemoteFieldDefinitionConfig<any, any, any>]
+        const fieldName: string = factoryArgs[0]
+        const fieldConfig: RemoteFieldDefinitionConfig<any, any, any> = factoryArgs[1]
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because nexus generates the RemoteFetchable union from the types this factory adds
         const fieldType = `RemoteFetchable${fieldConfig.type}` as NexusGenAbstractTypeMembers['RemoteFetchable']
 
         if (!builder.hasType(fieldType)) {
@@ -120,7 +122,7 @@ export const remoteFieldPlugin = plugin({
         }
 
         t.field(fieldName, {
-          type: fieldType as any,
+          type: fieldType,
           description: fieldConfig.description ?? 'Wrapper for resolving remote data associated with this field',
           args: {
             ...fieldConfig.args ?? {},
@@ -128,7 +130,7 @@ export const remoteFieldPlugin = plugin({
           },
           // Wrap with a batch resolver, so we aren't doing the same info parsing for each row
           resolve: createBatchResolver((sources, args, ctx, info) => {
-            return ctx.remoteRequest.batchResolveRemoteFields(fieldConfig, sources, args, ctx, info)
+            return ctx.remoteRequest.batchResolveRemoteFields(fieldType, fieldConfig, sources, args, ctx, info)
           }),
         })
       },

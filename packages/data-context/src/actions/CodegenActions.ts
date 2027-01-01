@@ -217,14 +217,16 @@ function findAllWithLink (exportResolver: ExportResolver, reactDocgenResolvers: 
   return (fileState: any) => {
     visit(fileState.ast, {
       visitExportNamedDeclaration: (path) => {
-        const declaration = path.node.declaration as any
+        const declaration = path.node.declaration
 
         if (declaration) {
-          if (declaration.id) { // export function Foo () {}, export class Foo {}
-            exportResolver.set(declaration.id.name, { exportName: declaration.id.name, isDefault: false })
-          } else { // export const Foo, Bar
-            (path.node.declaration as any).declarations.forEach((node: any) => {
-              const id = node.name ?? node.id?.name
+          if ('id' in declaration && declaration.id) { // export function Foo () {}, export class Foo {}
+            if ('name' in declaration.id) {
+              exportResolver.set(declaration.id.name, { exportName: declaration.id.name, isDefault: false })
+            }
+          } else if (declaration.type === 'VariableDeclaration') { // export const Foo, Bar
+            declaration.declarations.forEach((node) => {
+              const id = 'name' in node ? node.name : (node.id.type === 'Identifier' ? node.id.name : undefined)
 
               if (id) {
                 exportResolver.set(id, { exportName: id, isDefault: false })

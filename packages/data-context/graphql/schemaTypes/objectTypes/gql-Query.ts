@@ -113,8 +113,7 @@ export const Query = objectType({
         id: nonNull(idArg()),
       },
       resolve: (root, args, ctx, info) => {
-        // Cast as any, because this is extremely difficult to type correctly
-        return ctx.graphql.resolveNode(args.id, ctx, info) as any
+        return ctx.graphql.resolveNode(args.id, ctx, info)
       },
     })
 

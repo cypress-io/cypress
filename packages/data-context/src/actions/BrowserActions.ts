@@ -14,7 +14,7 @@ export class BrowserActions {
 
   setActiveBrowserById (id: string) {
     const browserId = this.ctx.fromId(id, 'Browser')
-    const browser = this.ctx.lifecycleManager.browsers?.find((b) => this.ctx.browser.idForBrowser(b as FoundBrowser) === browserId)
+    const browser = this.ctx.lifecycleManager.browsers?.find((b) => this.ctx.browser.idForBrowser(b) === browserId)
 
     if (!browser) {
       throw new Error('no browser in setActiveBrowserById')
