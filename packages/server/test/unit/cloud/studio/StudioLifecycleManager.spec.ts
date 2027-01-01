@@ -457,7 +457,7 @@ describe('StudioLifecycleManager', () => {
 
       const onCallback = watcherOnStub.mock.calls[0][1]
 
-      let mockStudioManagerPromise: Promise<StudioManager>
+      let mockStudioManagerPromise: Promise<StudioManager> | undefined
       const updatedStudioManager = {
         status: 'ENABLED',
         destroy: studioManagerDestroyStub,
