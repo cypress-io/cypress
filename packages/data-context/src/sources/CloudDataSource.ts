@@ -22,7 +22,7 @@ import _ from 'lodash'
 import type { core } from 'nexus'
 import { delegateToSchema } from '@graphql-tools/delegate'
 import { urqlCacheKeys } from '../util/urqlCacheKeys'
-import { resolveCloudEnv, resolveCloudUrl } from '../util/cloudUrls'
+import { isCloudEnv, resolveCloudEnv, resolveCloudUrl } from '../util/cloudUrls'
 import type { CloudEnv } from '../util/cloudUrls'
 import { urqlSchema } from '../gen/urql-introspection.gen'
 import type { AuthenticatedUserShape } from '../data'
@@ -32,6 +32,10 @@ export type CloudDataResponse<T = any> = ExecutionResult<T> & Partial<OperationR
 
 const debug = debugLib('cypress:data-context:sources:CloudDataSource')
 const cloudEnv = resolveCloudEnv()
+
+if (!isCloudEnv(cloudEnv)) {
+  debug('Unknown Cloud environment %s, so Cloud requests go to http://cloud.invalid', cloudEnv)
+}
 
 type StartsWith<T, Prefix extends string> = T extends `${Prefix}${infer _U}` ? T : never
 type CloudQueryField = StartsWith<keyof NexusGen['fieldTypes']['Query'], 'cloud'>
@@ -115,7 +119,7 @@ export class CloudDataSource {
 
   reset () {
     return this.#cloudUrqlClient = createClient({
-      url: `${this.getCloudUrl(cloudEnv)}/test-runner-graphql`,
+      url: `${isCloudEnv(cloudEnv) ? this.getCloudUrl(cloudEnv) : 'http://cloud.invalid'}/test-runner-graphql`,
       exchanges: [
         dedupExchange,
         cacheExchange({

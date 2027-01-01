@@ -2,6 +2,7 @@ import { gql } from '@urql/core'
 import type { DataContext } from '..'
 import Debug from 'debug'
 import type { LocalTestCountsInput } from '../gen/nxs.gen'
+import { isCloudEnv } from '../util/cloudUrls'
 
 const pkg = require('@packages/root')
 
@@ -24,7 +25,7 @@ type EventInputs = {
  * Defaults to staging when doing development. To override to production for development,
  * explicitly set process.env.CYPRESS_INTERNAL_ENV to 'production`
  */
-const cloudEnv = (process.env.CYPRESS_INTERNAL_EVENT_COLLECTOR_ENV || 'production') as 'development' | 'staging' | 'production'
+const cloudEnv = process.env.CYPRESS_INTERNAL_EVENT_COLLECTOR_ENV || 'production'
 
 export class EventCollectorActions {
   constructor (private ctx: DataContext) {
@@ -41,6 +42,10 @@ export class EventCollectorActions {
     }
 
     try {
+      if (!isCloudEnv(cloudEnv)) {
+        throw new Error(`Unknown Cloud environment: ${cloudEnv}`)
+      }
+
       const cloudUrl = this.ctx.cloud.getCloudUrl(cloudEnv)
       const eventUrl = includeMachineId ? `${cloudUrl}/machine-collect` : `${cloudUrl}/anon-collect`
       const headers = {
