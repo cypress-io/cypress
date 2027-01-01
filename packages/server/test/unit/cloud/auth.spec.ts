@@ -95,7 +95,7 @@ describe('lib/cloud/auth', function () {
     })
 
     it('uses random and server.port to form a URL along with environment info', function () {
-      return auth._internal.buildFullLoginUrl(BASE_URL, server)
+      return auth._internal.buildFullLoginUrl(BASE_URL, server, undefined, undefined, undefined)
       .then((url) => {
         expect(url).toBe(FULL_LOGIN_URL)
         expect(random.id).toHaveBeenCalledWith(32)
@@ -104,9 +104,9 @@ describe('lib/cloud/auth', function () {
     })
 
     it('does not regenerate the state code', function () {
-      return auth._internal.buildFullLoginUrl(BASE_URL, server)
+      return auth._internal.buildFullLoginUrl(BASE_URL, server, undefined, undefined, undefined)
       .then(() => {
-        return auth._internal.buildFullLoginUrl(BASE_URL, server)
+        return auth._internal.buildFullLoginUrl(BASE_URL, server, undefined, undefined, undefined)
       })
       .then(() => {
         expect(random.id).toHaveBeenCalledOnce()
@@ -196,7 +196,7 @@ describe('lib/cloud/auth', function () {
       vi.spyOn(auth._internal, 'launchNativeAuth').mockResolvedValue(undefined)
       vi.spyOn(auth._internal, 'stopServer').mockImplementation(() => {})
 
-      await auth.startSignup(() => {}, 'code')
+      await auth.startSignup(() => {}, 'code', undefined, undefined)
 
       expect(user.getBaseSignupUrl).toHaveBeenCalledOnce()
       expect(auth._internal.launchServer).toHaveBeenCalledWith('www.foo.bar', expect.any(Function), 'code', undefined, undefined, 'signup')
@@ -207,14 +207,14 @@ describe('lib/cloud/auth', function () {
       vi.spyOn(user, 'getBaseSignupUrl').mockRejectedValue(new Error('test error'))
       vi.spyOn(auth._internal, 'stopServer').mockImplementation(() => {})
 
-      await auth.startSignup(() => {}, 'code')
+      await auth.startSignup(() => {}, 'code', undefined, undefined)
     })
 
     it('resolves when auth fails', async () => {
       vi.spyOn(user, 'getBaseLoginUrl').mockRejectedValue(new Error('test error'))
       vi.spyOn(auth._internal, 'stopServer').mockImplementation(() => {})
 
-      await auth.start(() => {}, 'code')
+      await auth.start(() => {}, 'code', undefined, undefined)
     })
 
     it('sends an AUTH_ERROR_DURING_LOGIN message on unhandled errors', async () => {
@@ -223,7 +223,7 @@ describe('lib/cloud/auth', function () {
 
       const onMessageSpy = vi.fn()
 
-      await auth.start(onMessageSpy, 'code')
+      await auth.start(onMessageSpy, 'code', undefined, undefined)
 
       expect(onMessageSpy).toHaveBeenCalledWith({
         name: 'AUTH_ERROR_DURING_LOGIN',
@@ -238,7 +238,7 @@ describe('lib/cloud/auth', function () {
 
       const onMessageSpy = vi.fn()
 
-      await auth.startSignup(onMessageSpy, 'code')
+      await auth.startSignup(onMessageSpy, 'code', undefined, undefined)
 
       expect(onMessageSpy).toHaveBeenCalledWith({
         name: 'AUTH_ERROR_DURING_LOGIN',
