@@ -91,6 +91,7 @@ export const Subscription = subscriptionType({
         }
 
         // activeBrowser is a FoundBrowser, which has no isHeaded or isHeadless
+        // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because Cypress Cloud's Studio bundle implements canAccessStudioAI and defines which browser fields it reads
         const canAccessStudioAI = (studio.status === 'ENABLED' && ctx.coreData.activeBrowser && (await studio.canAccessStudioAI(ctx.coreData.activeBrowser as Cypress.Browser))) || false
 
         return {

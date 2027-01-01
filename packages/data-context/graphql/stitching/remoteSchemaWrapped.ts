@@ -44,6 +44,7 @@ export const remoteSchemaWrapped = wrapSchema<DataContext>({
       })
     }
   },
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- Safe because graphql-tools' Executor lets each caller pick the result type, and this returns the Cloud's result for the operation it is given
   executor: ((obj: Parameters<RemoteExecutor>[0]) => {
     const info = obj.info
 
