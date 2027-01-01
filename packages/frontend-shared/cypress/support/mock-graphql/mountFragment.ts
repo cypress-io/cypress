@@ -2,13 +2,9 @@ import type { ClientTestContext } from './clientTestContext'
 import { makeClientTestContext } from './clientTestContext'
 import '@testing-library/cypress/add-commands'
 import type { MountingOptions } from '@vue/test-utils'
-// tslint:disable-next-line: no-implicit-dependencies - requires cypress
 import type { CyMountOptions } from 'cypress/vue'
-// tslint:disable-next-line: no-implicit-dependencies - requires cypress
 import { mount } from 'cypress/vue'
-// tslint:disable-next-line: no-implicit-dependencies - requires cypress
 import { mount as mountReact } from 'cypress/react'
-// tslint:disable-next-line: no-implicit-dependencies - requires cypress
 import type { MountOptions as ReactMountOptions, MountReturn as ReactMountReturn } from 'cypress/react'
 import urql, { useQuery } from '@urql/vue'
 import type { TypedDocumentNode } from '@urql/vue'
@@ -53,8 +49,10 @@ function getFragmentName (source: TypedDocumentNode<any, any>) {
 }
 
 /**
- * Wraps a fragment in a query on the test schema's `testFragmentMember` (or
- * `testFragmentMemberList`) field, which the stubbed resolvers fill in
+ * `fragment FlakyInformationProject on CurrentProject { ... }` becomes
+ * `query MountFragmentTest { testFragmentMember { ...FlakyInformationProject } }`
+ * followed by the fragment. The test schema resolves `testFragmentMember` (or
+ * `testFragmentMemberList`) to the `cy.gqlStub` entry for the fragment's type.
  */
 function makeFragmentQuery (source: TypedDocumentNode<any, any>, fieldName: string, variableTypes?: Record<string, string>) {
   let queryVariablesSegment = ''
@@ -226,7 +224,6 @@ export const registerMountFn = ({ plugins }: MountFnOptions = {}) => {
 
   // eslint-disable-next-line mocha/no-root-hooks -- called from the component support files, so it applies to every spec
   beforeEach(() => {
-    // clean all resolvers after each test
     mutationResolvers.clear()
   })
 }
@@ -278,11 +275,10 @@ function MountFragmentReact ({ query, variables, fieldName, source, expectError,
 }
 
 /**
- * Adds `cy.mountReact`, `cy.mountFragmentReact` and `cy.mountFragmentListReact`,
- * which mount React components inside urql's React `Provider` with the same
- * test client, stubbed schema and `cy.gqlStub` registry as the Vue mounts.
- * Mount one framework per test: each adapter only cleans up its own
- * component, and both run their cleanup between tests.
+ * The React commands mount inside urql's React `Provider` with the same test
+ * client, stubbed schema and `cy.gqlStub` registry as the Vue mounts. Mount one
+ * framework per test: `cypress/vue` and `cypress/react` each unmount only
+ * their own component before the next mount.
  */
 export const registerReactMountFn = () => {
   function mountWithClient (element: ReactElement, logName: string, options: ReactMountOptions = {}, onResult?: (result: any, ctx: ClientTestContext) => any): Cypress.Chainable<ReactMountReturn> {
