@@ -7,7 +7,7 @@ const resolvePackagePath = vi.hoisted(() => vi.fn())
 
 vi.mock('resolve-package-path', () => ({ default: resolvePackagePath }))
 
-const originalResolvePackagePath = (await vi.importActual<typeof import('resolve-package-path')>('resolve-package-path')).default
+const originalResolvePackagePath = (await vi.importActual<{ default: typeof import('resolve-package-path') }>('resolve-package-path')).default
 
 describe('parsePsEnvLine', () => {
   // Oracle with the semantics parsePsEnvLine must keep. It backtracks polynomially,
@@ -189,7 +189,7 @@ describe('lib/cloud/environment', () => {
     parentUrl?: string
     url?: string
   }) => {
-    return new Promise((resolve) => {
+    return new Promise<string>((resolve) => {
       proc = exec(`node ${path.join(__dirname, '..', '..', 'support', 'fixtures', 'cloud', 'environment', 'test-project', 'index.js')}`, {
         cwd: path.join(__dirname, '..', '..', 'support', 'fixtures', 'cloud', 'environment', 'test-project'),
         env: {
