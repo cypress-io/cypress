@@ -237,6 +237,7 @@ describe('spec-options', () => {
           { componentPath: 'src/Button.tsx', expectedPath: 'src/Button.cy.tsx' },
           { componentPath: 'src/Header.jsx', expectedPath: 'src/Header.cy.jsx' },
           { componentPath: 'src/Footer.js', expectedPath: 'src/Footer.cy.js' },
+          { componentPath: 'src/Card.mjs', expectedPath: 'src/Card.cy.js' },
           { componentPath: 'src/Button.tsx', componentName: 'PrimaryButton', expectedPath: 'src/ButtonPrimaryButton.cy.tsx' },
         ]
 
