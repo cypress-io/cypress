@@ -287,10 +287,14 @@ export class DataContext {
   fromId (str: string, accepted: NexusGenAbstractTypeMembers['Node']): string {
     const result = Buffer.from(str, 'base64').toString('utf-8')
 
-    const [type, val] = result.split(':') as [string, string]
+    const [type, val] = result.split(':')
 
     if (type !== accepted) {
       throw new Error(`Expecting node with type ${accepted} saw ${type}`)
+    }
+
+    if (val === undefined) {
+      throw new Error(`Expected a value in the ${accepted} id ${str}`)
     }
 
     return val

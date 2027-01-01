@@ -19,9 +19,9 @@ const getNearestPackageJsonType = (filePath: string): string | undefined => {
     if (fs.existsSync(pkgPath)) {
       try {
         // eslint-disable-next-line no-restricted-syntax -- read once per config load, from the synchronous ProjectConfigIpc.forkConfigProcess
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as { type?: string }
+        const pkg: unknown = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
 
-        if (typeof pkg.type === 'string') {
+        if (typeof pkg === 'object' && pkg !== null && 'type' in pkg && typeof pkg.type === 'string') {
           return pkg.type
         }
       } catch {

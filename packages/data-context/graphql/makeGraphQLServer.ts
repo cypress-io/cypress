@@ -202,6 +202,12 @@ interface GraphQLSocketPayload {
   operationName?: string
 }
 
+function assertGraphQLSocketPayload (value: unknown): asserts value is GraphQLSocketPayload {
+  if (typeof value !== 'object' || value === null || !('query' in value) || typeof value.query !== 'string') {
+    throw new Error('Expected a GraphQL operation with a string query')
+  }
+}
+
 // TODO: replace this w/ persisted queries
 /**
  * Handles the GraphQL operation run over WebSockets,
@@ -236,7 +242,10 @@ async function executeGraphQLSocketRequest (validationRules: readonly Validation
   let validationErrors: readonly GraphQLError[]
 
   try {
-    operation = JSON.parse(payload) as GraphQLSocketPayload
+    const parsed: unknown = JSON.parse(payload)
+
+    assertGraphQLSocketPayload(parsed)
+    operation = parsed
     document = parse(operation.query)
     // Validation recurses through fragment spreads, so a long chain can throw.
     validationErrors = validate(graphqlSchema, document, validationRules)

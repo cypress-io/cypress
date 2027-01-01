@@ -10,7 +10,7 @@ import path from 'path'
 import _ from 'lodash'
 import fs from 'fs'
 
-import { getError } from '@packages/errors'
+import { errorUtils, getError } from '@packages/errors'
 import type { CypressError } from '@packages/errors'
 import type { DataContext } from '..'
 import assert from 'assert'
@@ -476,7 +476,8 @@ export class ProjectLifecycleManager {
       this.ctx.clearLoadError(['browser'])
       this.ctx.actions.browser.setActiveBrowser(browser)
     } catch (e) {
-      const error = e as CypressError
+      // ensureAndGetByNameOrPath throws a CypressError when it finds no such browser; anything else is unexpected
+      const error: CypressError = e instanceof Error && errorUtils.isCypressErr(e) ? e : getError('UNEXPECTED_INTERNAL_ERROR', e instanceof Error ? e : new Error(String(e)))
 
       this.ctx.onWarning(error)
 

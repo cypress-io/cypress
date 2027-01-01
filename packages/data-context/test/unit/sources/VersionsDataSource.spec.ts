@@ -210,6 +210,33 @@ describe('VersionsDataSource', () => {
       expect(versionInfo.current.version).toEqual(currentCypressVersion)
     })
 
+    it('falls back to the current version when npm and the manifest send data of the wrong shape', async () => {
+      fetchMock.mockImplementation((url: string) => {
+        if (url === NPM_CYPRESS_REGISTRY_URL) {
+          return Promise.resolve({
+            // @ts-expect-error - a bare `vi.fn()` resolves `never`
+            json: vi.fn().mockResolvedValue({ error: 'Not found' }),
+          })
+        }
+
+        if (url === CYPRESS_REMOTE_MANIFEST_URL) {
+          return Promise.resolve({
+            // @ts-expect-error - a bare `vi.fn()` resolves `never`
+            json: vi.fn().mockResolvedValue({ name: 'Cypress', version: 18 }),
+          })
+        }
+
+        throw new Error('not found')
+      })
+
+      const versionsDataSource = new VersionsDataSource(ctx)
+
+      const versionInfo = await versionsDataSource.versionData()
+
+      expect(versionInfo.current.version).toEqual(currentCypressVersion)
+      expect(versionInfo.latest.version).toEqual(currentCypressVersion)
+    })
+
     it('handles invalid response errors', async () => {
       fetchMock.mockImplementation((url: string, options: { headers: Record<string, string> }) => {
         if (url === NPM_CYPRESS_REGISTRY_URL) {

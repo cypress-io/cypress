@@ -163,6 +163,33 @@ describe('NotificationActions', () => {
           expect(sendRunCompletedNotificationStub).toHaveBeenCalledWith(run2, status.toLocaleLowerCase())
         })
       })
+
+      it('does not send a run completed notification for a status no preference can name', () => {
+        const run1: RelevantRunInfo = { ...createRelevantRun(141), status: 'RUNNING', sha: 'f909139209c8351cfaa737c7fd122ad4f17fdaa5', totalFailed: 0, branch: 'branch123', organizationId: '1' }
+        const run2: RelevantRunInfo = { ...createRelevantRun(142), status: 'TIMEDOUT', sha: 'f909139209c8351cfaa737c7fd122ad4f17fdaa5', totalFailed: 0, branch: 'branch123', organizationId: '1' }
+        const sendRunCompletedNotificationStub = vi.spyOn(actions, 'sendRunCompletedNotification')
+
+        ctx.coreData.localSettings.preferences.desktopNotificationsEnabled = true
+
+        actions.maybeSendRunNotification(run1, run2)
+
+        expect(sendRunCompletedNotificationStub).not.toHaveBeenCalled()
+        expect(showSystemNotificationStub).not.toHaveBeenCalled()
+      })
+
+      it('does not send a run completed notification for a run that is still running', () => {
+        const run1: RelevantRunInfo = { ...createRelevantRun(141), status: 'RUNNING', sha: 'f909139209c8351cfaa737c7fd122ad4f17fdaa5', totalFailed: 0, branch: 'branch123', organizationId: '1' }
+        const run2: RelevantRunInfo = { ...createRelevantRun(142), status: 'RUNNING', sha: 'f909139209c8351cfaa737c7fd122ad4f17fdaa5', totalFailed: 0, branch: 'branch123', organizationId: '1' }
+        const sendRunStartedNotificationStub = vi.spyOn(actions, 'sendRunStartedNotification')
+        const sendRunCompletedNotificationStub = vi.spyOn(actions, 'sendRunCompletedNotification')
+
+        ctx.coreData.localSettings.preferences.desktopNotificationsEnabled = true
+
+        actions.maybeSendRunNotification(run1, run2)
+
+        expect(sendRunStartedNotificationStub).toHaveBeenCalledWith(run2)
+        expect(sendRunCompletedNotificationStub).not.toHaveBeenCalled()
+      })
     })
   })
 })
