@@ -91,11 +91,12 @@ export function plugin (config: CypressConfigOptions): CypressConfigOptions {
         const text = readFileSync(specFile, { encoding: 'utf8' })
 
         try {
-          const names = getTestNames(text)
-          const testAndSuiteNames = names.suiteNames.concat(names.testNames)
+          // match full titles (parent suite names joined with spaces) like the run-time filter in register.ts
+          const names = getTestNames(text, true)
+          const testAndSuiteNames = names.fullSuiteNames.concat(names.fullTestNames)
 
           debug('spec file %s', specFile)
-          debug('suite and test names: %o', testAndSuiteNames)
+          debug('full suite and test names: %o', testAndSuiteNames)
 
           return testAndSuiteNames.some((name) => {
             const shouldRun = shouldTestRun(parsedGrep, name)

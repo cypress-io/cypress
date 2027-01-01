@@ -1,4 +1,7 @@
-import { expect, describe, it, vi } from 'vitest'
+import { expect, describe, it, vi, beforeAll, afterAll } from 'vitest'
+import { mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { basename, join } from 'path'
 import {
   parseGrep,
   parseTitleGrep,
@@ -635,6 +638,66 @@ describe('utils', () => {
         const result = plugin(config)
 
         expect(result).toBeDefined()
+      })
+    })
+
+    describe('grepFilterSpecs with grep', () => {
+      let specDir: string
+
+      beforeAll(() => {
+        specDir = mkdtempSync(join(tmpdir(), 'cypress-grep-'))
+        writeFileSync(join(specDir, 'login.cy.js'), `
+          describe('Login page', () => {
+            it('shows an error for a wrong password', () => {})
+            describe('with SSO', () => {
+              it('redirects to the provider', () => {})
+            })
+          })
+        `)
+
+        writeFileSync(join(specDir, 'checkout.cy.js'), `
+          describe('Checkout', () => {
+            it('applies a coupon code', () => {})
+          })
+        `)
+      })
+
+      afterAll(() => {
+        rmSync(specDir, { recursive: true, force: true })
+      })
+
+      const filterSpecs = (grep: string) => {
+        vi.spyOn(console, 'log').mockImplementation(() => {})
+        const result = plugin({
+          specPattern: [`${specDir.replace(/\\/g, '/')}/*.cy.js`],
+          excludeSpecPattern: [],
+          expose: { grepFilterSpecs: true, grep },
+        })
+
+        vi.restoreAllMocks()
+
+        return [].concat(result.specPattern).map((spec: string) => basename(spec)).sort()
+      }
+
+      it('keeps the spec whose test matches a grep spanning suite and test names', () => {
+        expect(filterSpecs('Login page shows an error')).toEqual(['login.cy.js'])
+      })
+
+      it('matches the full title through nested suites', () => {
+        expect(filterSpecs('Login page with SSO redirects')).toEqual(['login.cy.js'])
+      })
+
+      it('keeps every spec that matches one of several ; separated full titles', () => {
+        expect(filterSpecs('Login page shows an error; applies a coupon')).toEqual(['checkout.cy.js', 'login.cy.js'])
+      })
+
+      it('still matches a suite name or a test name on its own', () => {
+        expect(filterSpecs('Checkout')).toEqual(['checkout.cy.js'])
+        expect(filterSpecs('redirects to the provider')).toEqual(['login.cy.js'])
+      })
+
+      it('drops a spec when every full title contains an inverted grep', () => {
+        expect(filterSpecs('-Login page')).toEqual(['checkout.cy.js'])
       })
     })
   })
