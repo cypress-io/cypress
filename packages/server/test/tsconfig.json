@@ -6,7 +6,6 @@
     "**/__snapshots__/**",
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
-    "unit/cloud/encryption.spec.ts",
     "unit/cloud/environment.spec.ts",
     "unit/cloud/exceptions.spec.ts",
     "unit/cloud/filter_tests.spec.ts",

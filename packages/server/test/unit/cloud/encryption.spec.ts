@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect, vi } from 'vitest'
+import { afterEach, assert, describe, it, expect, vi } from 'vitest'
 import * as jose from 'jose'
 import crypto from 'crypto'
 import * as encryption from '../../../lib/cloud/encryption'
@@ -36,7 +36,6 @@ describe('encryption', () => {
     vi.spyOn(crypto, 'randomBytes').mockImplementationOnce(() => Buffer.from('4e0fb23c7a0dff2bb57e7797', 'hex'))
 
     const { jwe } = await encryption.encryptRequest({
-      encrypt: true,
       body: TEST_BODY,
     }, {
       publicKey,
@@ -57,15 +56,18 @@ describe('encryption', () => {
 
   it('encrypts payloads with encryptRequest', async () => {
     const { jwe, secretKey } = await encryption.encryptRequest({
-      encrypt: true,
       body: TEST_BODY,
     }, { publicKey })
 
     const { plaintext } = await jose.generalDecrypt(jwe, privateKey)
 
-    expect(JSON.parse(plaintext)).toStrictEqual(TEST_BODY)
+    expect(JSON.parse(new TextDecoder().decode(plaintext))).toStrictEqual(TEST_BODY)
 
-    const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(jwe.recipients[0].encrypted_key, 'base64'))
+    const [{ encrypted_key: encryptedKey }] = jwe.recipients
+
+    assert(encryptedKey)
+
+    const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(encryptedKey, 'base64'))
 
     expect(
       unwrappedKey.toString('base64'),
@@ -74,13 +76,16 @@ describe('encryption', () => {
 
   it('is possible to use the secretKey to decrypt future responses', async () => {
     const { jwe, secretKey } = await encryption.encryptRequest({
-      encrypt: true,
       body: TEST_BODY,
     }, { publicKey })
 
     const RESPONSE_BODY = { runId: 123 }
 
-    const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(jwe.recipients[0].encrypted_key, 'base64'))
+    const [{ encrypted_key: encryptedKey }] = jwe.recipients
+
+    assert(encryptedKey)
+
+    const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(encryptedKey, 'base64'))
     const unwrappedSecretKey = crypto.createSecretKey(unwrappedKey)
 
     const enc = new jose.GeneralEncrypt(
@@ -101,11 +106,14 @@ describe('encryption', () => {
   // DecryptOptions with a higher maxOutputLength to match the server-side limit.
   it('decrypts response payloads larger than the jose default inflate limit', async () => {
     const { jwe, secretKey } = await encryption.encryptRequest({
-      encrypt: true,
       body: TEST_BODY,
     }, { publicKey })
 
-    const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(jwe.recipients[0].encrypted_key, 'base64'))
+    const [{ encrypted_key: encryptedKey }] = jwe.recipients
+
+    assert(encryptedKey)
+
+    const unwrappedKey = crypto.privateDecrypt(privateKey, Buffer.from(encryptedKey, 'base64'))
     const unwrappedSecretKey = crypto.createSecretKey(unwrappedKey)
 
     // Build a payload whose uncompressed JSON is larger than jose's ~250KB
