@@ -31,6 +31,12 @@ export const expectedSpecExtensions = ['.cy', '.spec', '.test', '-spec', '-test'
 
 type ComponentExtension = `.cy.${'js' | 'ts' | 'jsx' | 'tsx'}`
 type TemplateKey = 'e2e' | 'componentEmpty' | 'vueComponent' | 'reactComponent'
+
+const FILE_EXTENSIONS: readonly FileExtension[] = ['js', 'ts', 'jsx', 'tsx']
+
+function isFileExtension (ext: string): ext is FileExtension {
+  return FILE_EXTENSIONS.some((fileExtension) => fileExtension === ext)
+}
 export class SpecOptions {
   private parsedPath: ParsedPath
 
@@ -112,6 +118,8 @@ export class SpecOptions {
   private async getReactSpecOptions () {
     // For React specs, use the component name that the user selected. Otherwise fall back to the component file name.
     const componentName = this.options.componentName || this.parsedPath.name
+    // `Button.tsx` has the extension `.tsx`, while a FileExtension is `tsx`
+    const fileExtension = this.parsedPath.ext.slice(1)
 
     let parsedSpecPath: ParsedPath | undefined
 
@@ -120,8 +128,7 @@ export class SpecOptions {
       parsedSpecPath = path.parse(await getDefaultSpecFileName({
         currentProject: this.options.currentProject,
         testingType: 'component',
-        // `Button.tsx` has the extension `.tsx`, while a FileExtension is `tsx`
-        fileExtensionToUse: this.parsedPath.ext.slice(1) as FileExtension,
+        fileExtensionToUse: isFileExtension(fileExtension) ? fileExtension : 'js',
         specPattern: this.options.specPattern,
         name: componentName,
         specs: this.options.specs }))
