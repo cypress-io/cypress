@@ -121,6 +121,190 @@ describe('src/cy/commands/actions/type - #type errors', () => {
       cy.get('input:text:first').type('foo')
     })
 
+    // https://github.com/cypress-io/cypress/issues/5830
+    describe('when the element does not receive focus after the click', () => {
+      const preventMousedown = (el: HTMLElement) => {
+        el.addEventListener('mousedown', (e) => e.preventDefault())
+      }
+
+      it('throws a focus error for a text input whose mousedown is prevented', function (done) {
+        const $input = cy.$$('<input id="full-name" />').prependTo(cy.$$('body'))
+
+        preventMousedown($input[0])
+
+        cy.on('fail', (err) => {
+          const { lastLog } = this
+
+          assertLogLength(this.logs, 2)
+          expect(lastLog.get('name')).to.eq('type')
+          expect(lastLog.get('state')).to.eq('failed')
+          expect(lastLog.get('error')).to.eq(err)
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).to.include('> `<input id="full-name">`')
+          expect(err.message).to.include('- the element is disabled, or inside a disabled `<fieldset>`')
+          expect(err.message).to.include('- your application calls `preventDefault()` on the `mousedown` event, or moves focus somewhere else')
+          expect(err.message).to.include('If your application prevents `mousedown` on purpose, do one of the following to type into the element anyway:')
+          expect(err.message).to.include('1. Call `.focus()` on the element before `cy.type()`.')
+          expect(err.message).to.include('2. Pass `{ force: true }` to `cy.type()`. This also skips the other actionability checks')
+          expect(err.message).not.to.include('targeted a disabled element')
+          expect(err.docsUrl).to.eq('https://on.cypress.io/type')
+
+          done()
+        })
+
+        cy.get('#full-name').type('Jane Doe')
+      })
+
+      it('throws a focus error for a select whose mousedown is prevented', function (done) {
+        const $select = cy.$$('select[name="foods"]')
+
+        preventMousedown($select[0])
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
+
+          done()
+        })
+
+        cy.get('select[name="foods"]').type('Ramen')
+      })
+
+      _.each([
+        { html: '<textarea id="shipping-notes"></textarea>', chars: 'Leave at the front desk' },
+        { html: '<input id="contact-email" type="email" />', chars: 'jane.doe@example.com' },
+        { html: '<input id="party-size" type="number" />', chars: '4' },
+        { html: '<input id="delivery-date" type="date" />', chars: '2026-12-28' },
+        { html: '<input id="account-password" type="password" />', chars: 'c0rrect-h0rse-battery' },
+      ], ({ html, chars }) => {
+        it(`throws a focus error for ${html} whose mousedown is prevented`, function (done) {
+          const $el = cy.$$(html).prependTo(cy.$$('body'))
+
+          preventMousedown($el[0])
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+            expect(err.message).not.to.include('targeted a disabled element')
+
+            done()
+          })
+
+          cy.get(`#${$el.attr('id')}`).type(chars)
+        })
+      })
+
+      it('throws a focus error for an element with a tabindex whose mousedown is prevented', function (done) {
+        const $combobox = cy.$$('<div id="size-picker" role="combobox" tabindex="0">Choose a size</div>').prependTo(cy.$$('body'))
+
+        preventMousedown($combobox[0])
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
+
+          done()
+        })
+
+        cy.get('#size-picker').type('{downarrow}')
+      })
+
+      it('throws a focus error for an input inside a shadow root whose mousedown is prevented', function (done) {
+        const host = cy.$$('<div id="address-form"></div>').prependTo(cy.$$('body'))[0]
+        const input = host.ownerDocument.createElement('input')
+
+        input.id = 'postal-code'
+        host.attachShadow({ mode: 'open' }).appendChild(input)
+        preventMousedown(input)
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).to.include('<input id="postal-code">')
+
+          done()
+        })
+
+        cy.get('#address-form').shadow().find('#postal-code').type('94107')
+      })
+
+      _.each([
+        ['a contenteditable element', '<div id="rich-text-editor" contenteditable="true"></div>', '#rich-text-editor', 'targeted a disabled element'],
+        ['an element inside an editable region', '<div id="rich-text-editor" contenteditable="true"><p id="greeting">Dear Jane Doe,</p></div>', '#greeting', 'targeted a disabled element'],
+        ['a contenteditable="false" element', '<div id="read-only-note" contenteditable="false">Signed, Jane Doe</div>', '#read-only-note', 'requires a valid typeable element'],
+        ['a link without href marked contenteditable="false"', '<a id="terms-link" contenteditable="false">Terms of service</a>', '#terms-link', 'requires a valid typeable element'],
+      ], ([description, html, selector, expected]) => {
+        it(`keeps the existing error for ${description} whose mousedown is prevented`, function (done) {
+          const $el = cy.$$(html).prependTo(cy.$$('body'))
+
+          preventMousedown($el[0])
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include(expected)
+            expect(err.message).not.to.include('did not receive focus')
+
+            done()
+          })
+
+          cy.get(selector).type(' thank you')
+        })
+      })
+
+      _.each([
+        '<input id="coupon-code" contenteditable="false" />',
+        '<div id="size-picker" role="combobox" tabindex="0" contenteditable="false">Medium</div>',
+      ], (html) => {
+        it(`throws a focus error for ${html} whose mousedown is prevented`, function (done) {
+          const $el = cy.$$(html).prependTo(cy.$$('body'))
+
+          preventMousedown($el[0])
+
+          cy.on('fail', (err) => {
+            expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+
+            done()
+          })
+
+          cy.get(`#${$el.attr('id')}`).type('SPRING25')
+        })
+      })
+
+      it('throws a focus error for an input inside a disabled fieldset', function (done) {
+        cy.$$('<fieldset disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).to.include('> `<input id="street-address">`')
+
+          done()
+        })
+
+        cy.get('#street-address').type('742 Evergreen Terrace')
+      })
+
+      it('throws a focus error for an input the app disables on mousedown', function (done) {
+        const $input = cy.$$('<input id="promo-code" />').prependTo(cy.$$('body'))
+
+        $input[0].addEventListener('mousedown', () => {
+          $input.prop('disabled', true)
+        })
+
+        cy.on('fail', (err) => {
+          expect(err.message).to.include('`cy.type()` failed because the element did not receive focus after Cypress clicked it.')
+          expect(err.message).not.to.include('requires a valid typeable element')
+
+          done()
+        })
+
+        cy.get('#promo-code').type('SAVE20')
+      })
+
+      it('types into an input inside a disabled fieldset with { force: true }', () => {
+        cy.$$('<fieldset disabled><input id="street-address" /></fieldset>').prependTo(cy.$$('body'))
+
+        cy.get('#street-address').type('742 Evergreen Terrace', { force: true })
+        .should('have.value', '742 Evergreen Terrace')
+      })
+    })
+
     it('throws when submitting within nested forms')
 
     it('logs once when not dom subject', function (done) {
@@ -272,8 +456,6 @@ If you want to skip parsing special character sequences and type the text exactl
         })
       })
     })
-
-    it('throws when type is canceled by preventingDefault mousedown')
 
     it('throws when element animation exceeds timeout', (done) => {
       // force the animation calculation to think we moving at a huge distance ;-)

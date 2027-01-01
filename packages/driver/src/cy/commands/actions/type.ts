@@ -301,14 +301,26 @@ export default function (Commands, Cypress, cy, state, config) {
               const node = $dom.stringify($elToClick)
               const onFail = options._log
 
-              if ($dom.isTextLike($elToClick[0])) {
-                $errUtils.throwErrByPath('type.not_actionable_textlike', {
+              const el = $elToClick[0]
+
+              // The focus error's workarounds don't work for editable content:
+              // `.focus()` on the editor leaves the caret where it was, and
+              // `{ force: true }` types nothing. Editable content keeps these errors.
+              if ($elements.isContentEditable(el)) {
+                $errUtils.throwErrByPath($dom.isTextLike(el) ? 'type.not_actionable_textlike' : 'type.not_on_typeable_element', {
                   onFail,
                   args: { node },
                 })
               }
 
-              $errUtils.throwErrByPath('type.not_on_typeable_element', {
+              if (!$elements.isFocusableWhenNotDisabled($elToClick)) {
+                $errUtils.throwErrByPath('type.not_on_typeable_element', {
+                  onFail,
+                  args: { node },
+                })
+              }
+
+              $errUtils.throwErrByPath('type.did_not_receive_focus', {
                 onFail,
                 args: { node },
               })

@@ -39,7 +39,6 @@ const focusableWhenNotDisabledSelectors = [
   'button',
   'iframe',
   '[tabindex]',
-  '[contenteditable]',
 ]
 
 /**

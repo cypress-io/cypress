@@ -244,6 +244,26 @@ describe('src/cy/commands/actions/type - #type', () => {
       .should('have.value', 'foo')
     })
 
+    // https://github.com/cypress-io/cypress/issues/5830
+    describe('when the app prevents mousedown', () => {
+      beforeEach(() => {
+        cy.$$('<input id="full-name" />')
+        .prependTo(cy.$$('body'))
+        .get(0)
+        .addEventListener('mousedown', (e) => e.preventDefault())
+      })
+
+      it('types after the element is focused with .focus()', () => {
+        cy.get('#full-name').focus().type('Jane Doe')
+        .should('have.value', 'Jane Doe')
+      })
+
+      it('types with { force: true }', () => {
+        cy.get('#full-name').type('Jane Doe', { force: true })
+        .should('have.value', 'Jane Doe')
+      })
+    })
+
     it('can forcibly type + click even when being covered by another element', () => {
       const $input = $('<input />')
       .attr('id', 'input-covered-in-span')
