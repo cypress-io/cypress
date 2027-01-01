@@ -1,7 +1,7 @@
 import os from 'os'
 import chokidar from 'chokidar'
 import type { ResolvedFromConfig, TestingType, SpecWithRelativeRoot } from '@packages/types'
-import minimatch from 'minimatch'
+import { minimatch } from 'minimatch'
 import _ from 'lodash'
 import path from 'path'
 import Debug from 'debug'
@@ -213,14 +213,23 @@ export function getPathFromSpecPattern ({
 }
 
 /**
- * `minimatch` only understands posix separators, but `path.relative` emits `\` on
- * Windows, so the relative path has to be normalized or a specPattern containing a
- * directory segment (like the `cypress/e2e/**` default) can never match.
+ * Converts the spec path and each pattern to posix separators before matching, so on
+ * Windows `cypress\e2e\foo.cy.ts` matches both the `cypress/e2e/**` default and
+ * `cypress\e2e\**\*.cy.ts`. Spec discovery (`getFilesByGlob`) works with posix paths
+ * and patterns too, and `minimatch` would otherwise read `\` in a pattern as an escape.
  */
 export function matchesAnySpecPattern (relativeSpecPath: string, specPattern: string[], sep: string = path.sep): boolean {
   const posixPath = toPosix(relativeSpecPath, sep)
 
-  return specPattern.some((s) => minimatch(posixPath, s))
+  return specPattern.some((s) => minimatch(posixPath, toPosix(s, sep)))
+}
+
+// Converts separators as `matchesAnySpecPattern` does, for the reason given there.
+export function matchesSpecPatterns (specFile: string, { specPattern = [], excludeSpecPattern = [] }: SpecPatterns, sep: string = path.sep): boolean {
+  const posixPath = toPosix(specFile, sep)
+  const matches = (pattern: string) => minimatch(posixPath, toPosix(pattern, sep), { dot: true, matchBase: true })
+
+  return !excludeSpecPattern.some(matches) && specPattern.some(matches)
 }
 
 export class ProjectDataSource {
@@ -515,23 +524,7 @@ export class ProjectDataSource {
       return false
     }
 
-    const MINIMATCH_OPTIONS = { dot: true, matchBase: true }
-
-    const { specPattern = [], excludeSpecPattern = [] } = await this.ctx.project.specPatternsByTestingType(targetTestingType)
-
-    for (const pattern of excludeSpecPattern) {
-      if (minimatch(specFile, pattern, MINIMATCH_OPTIONS)) {
-        return false
-      }
-    }
-
-    for (const pattern of specPattern) {
-      if (minimatch(specFile, pattern, MINIMATCH_OPTIONS)) {
-        return true
-      }
-    }
-
-    return false
+    return matchesSpecPatterns(specFile, await this.ctx.project.specPatternsByTestingType(targetTestingType))
   }
 
   async destroy () {

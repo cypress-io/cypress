@@ -1,7 +1,7 @@
 import type { Url } from 'url'
 import { URL } from 'url'
 import debugModule from 'debug'
-import minimatch from 'minimatch'
+import { Minimatch } from 'minimatch'
 import fs from 'fs-extra'
 import path from 'path'
 import { X509Certificate, createPrivateKey } from 'crypto'
@@ -33,15 +33,15 @@ export class ParsedUrl {
       }
     }
 
-    this.hostMatcher = new minimatch.Minimatch(this.host)
-    this.pathMatcher = new minimatch.Minimatch(this.path ?? '')
+    this.hostMatcher = new Minimatch(this.host)
+    this.pathMatcher = new Minimatch(this.path ?? '')
   }
 
   path: string | undefined
   host: string
   port: number | undefined
-  hostMatcher: minimatch.IMinimatch
-  pathMatcher: minimatch.IMinimatch
+  hostMatcher: Minimatch
+  pathMatcher: Minimatch
 }
 
 export class UrlMatcher {

@@ -3,7 +3,7 @@ import os from 'os'
 import fs from 'fs-extra'
 
 import type { SpecWithRelativeRoot } from '../../../src/sources'
-import { matchedSpecs, transformSpec, getLongestCommonPrefixFromPaths, getPathFromSpecPattern, matchesAnySpecPattern } from '../../../src/sources'
+import { matchedSpecs, transformSpec, getLongestCommonPrefixFromPaths, getPathFromSpecPattern, matchesAnySpecPattern, matchesSpecPatterns } from '../../../src/sources'
 import path from 'path'
 import chokidar from 'chokidar'
 import _ from 'lodash'
@@ -497,6 +497,11 @@ describe('matchesAnySpecPattern', () => {
     expect(matchesAnySpecPattern('cypress\\support\\e2e.ts', e2ePattern, '\\')).toBe(false)
   })
 
+  it('matches a windows path against a pattern written with windows separators', () => {
+    expect(matchesAnySpecPattern('cypress\\e2e\\nested\\foo.cy.ts', ['cypress\\e2e\\**\\*.cy.ts'], '\\')).toBe(true)
+    expect(matchesAnySpecPattern('cypress\\support\\e2e.ts', ['cypress\\e2e\\**\\*.cy.ts'], '\\')).toBe(false)
+  })
+
   it('matches a windows path against a pattern without directory segments', () => {
     expect(matchesAnySpecPattern('src\\components\\Foo.cy.tsx', componentPattern, '\\')).toBe(true)
     expect(matchesAnySpecPattern('src\\components\\Foo.tsx', componentPattern, '\\')).toBe(false)
@@ -505,6 +510,50 @@ describe('matchesAnySpecPattern', () => {
   it('matches against any of the provided patterns', () => {
     expect(matchesAnySpecPattern('tests\\e2e\\foo.cy.js', [...e2ePattern, 'tests/e2e/**/*.cy.js'], '\\')).toBe(true)
     expect(matchesAnySpecPattern('tests/e2e/foo.cy.js', [], '/')).toBe(false)
+  })
+})
+
+describe('matchesSpecPatterns', () => {
+  const e2ePatterns = { specPattern: [defaultSpecPattern.e2e], excludeSpecPattern: [defaultExcludeSpecPattern.e2e] }
+
+  it('matches a spec against the default e2e pattern', () => {
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', e2ePatterns, '/')).toBe(true)
+    expect(matchesSpecPatterns('cypress/support/e2e.ts', e2ePatterns, '/')).toBe(false)
+  })
+
+  it('rejects a spec that also matches an excludeSpecPattern', () => {
+    const patterns = { specPattern: [defaultSpecPattern.e2e], excludeSpecPattern: ['**/*.skip.cy.ts'] }
+
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.skip.cy.ts', patterns, '/')).toBe(false)
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', patterns, '/')).toBe(true)
+  })
+
+  it('matches files inside dot directories', () => {
+    expect(matchesSpecPatterns('cypress/e2e/.drafts/payment.cy.ts', e2ePatterns, '/')).toBe(true)
+  })
+
+  it('matches a pattern without a slash against the file name at any depth', () => {
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', { specPattern: ['*.cy.ts'] }, '/')).toBe(true)
+  })
+
+  it('matches nothing without a specPattern', () => {
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', { excludeSpecPattern: [] }, '/')).toBe(false)
+  })
+
+  it('reads windows separators in patterns as directory separators on windows', () => {
+    const patterns = { specPattern: ['cypress\\e2e\\**\\*.cy.ts'], excludeSpecPattern: ['cypress\\e2e\\legacy\\**'] }
+
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', patterns, '\\')).toBe(true)
+    expect(matchesSpecPatterns('cypress/e2e/legacy/payment.cy.ts', patterns, '\\')).toBe(false)
+  })
+
+  it('matches a windows path on windows', () => {
+    expect(matchesSpecPatterns('cypress\\e2e\\checkout\\payment.cy.ts', e2ePatterns, '\\')).toBe(true)
+    expect(matchesSpecPatterns('cypress\\support\\e2e.ts', e2ePatterns, '\\')).toBe(false)
+  })
+
+  it('reads backslashes in patterns as escapes on posix', () => {
+    expect(matchesSpecPatterns('cypress/e2e/checkout/payment.cy.ts', { specPattern: ['cypress\\e2e\\**\\*.cy.ts'] }, '/')).toBe(false)
   })
 })
 
@@ -987,6 +1036,38 @@ describe('ProjectDataSource', () => {
           excludeSpecPattern: wrapInArray(defaultExcludeSpecPattern.component),
         })
       })
+    })
+  })
+
+  describe('#matchesSpecPattern', () => {
+    beforeEach(() => {
+      vi.spyOn(ctx.project, 'specPatternsByTestingType').mockImplementation(async (testingType) => {
+        return testingType === 'e2e'
+          ? { specPattern: [defaultSpecPattern.e2e], excludeSpecPattern: [defaultExcludeSpecPattern.e2e] }
+          : { specPattern: [defaultSpecPattern.component], excludeSpecPattern: defaultExcludeSpecPattern.component }
+      })
+    })
+
+    it('checks the patterns of the current testing type', async () => {
+      expect(await ctx.project.matchesSpecPattern('cypress/e2e/checkout/payment.cy.ts')).toBe(true)
+      expect(await ctx.project.matchesSpecPattern('src/components/PaymentForm.cy.tsx')).toBe(false)
+    })
+
+    it('checks the patterns of the testing type it is given', async () => {
+      expect(await ctx.project.matchesSpecPattern('src/components/PaymentForm.cy.tsx', 'component')).toBe(true)
+      expect(await ctx.project.matchesSpecPattern('src/components/__snapshots__/PaymentForm.cy.tsx', 'component')).toBe(false)
+    })
+
+    it('returns false without a current project', async () => {
+      ctx.coreData.currentProject = null
+
+      expect(await ctx.project.matchesSpecPattern('cypress/e2e/checkout/payment.cy.ts')).toBe(false)
+    })
+
+    it('returns false without a testing type', async () => {
+      ctx.coreData.currentTestingType = null
+
+      expect(await ctx.project.matchesSpecPattern('cypress/e2e/checkout/payment.cy.ts')).toBe(false)
     })
   })
 

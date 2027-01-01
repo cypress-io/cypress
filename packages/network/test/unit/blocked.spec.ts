@@ -44,6 +44,14 @@ describe('lib/blocked', () => {
     matchesStr('https://localhost:6666/foo', 'localhost:5555', false)
   })
 
+  it('handles brace sets', () => {
+    matchesStr('https://www.google-analytics.com/collect', '{www,ssl}.google-analytics.com', true)
+    matchesStr('https://ssl.google-analytics.com/collect', '{www,ssl}.google-analytics.com', true)
+    matchesStr('https://stats.google-analytics.com/collect', '{www,ssl}.google-analytics.com', false)
+    matchesStr('http://localhost:8080/', 'localhost:{3000,8080}', true)
+    matchesStr('http://localhost:9090/', 'localhost:{3000,8080}', false)
+  })
+
   it('returns the matched host', () => {
     matchesHost('https://shop.apple.com:443/foo', 'shop.apple.com')
     matchesHost('http://mail.yahoo.com:80/bar', '*yahoo.com')
