@@ -1,9 +1,9 @@
 import _ from 'lodash'
 import Debug from 'debug'
-import type ProtocolManager from '../protocol'
+import type { ProtocolSpecSnapshot } from '../protocol'
 import { isProtocolInitializationError } from '@packages/types'
 import api from '../api'
-import { logUploadManifest, logUploadResults, beginUploadActivityOutput } from '../../util/print-run'
+import { logUploadManifest, logUploadResults } from '../../util/print-run'
 import type { UpdateInstanceArtifactsPayload, ArtifactMetadata, ProtocolMetadata } from '../api'
 import * as errors from '../../errors'
 import exception from '../exception'
@@ -68,7 +68,7 @@ const toUploadReportPayload = (acc: {
 }
 
 type UploadArtifactOptions = {
-  protocolManager?: ProtocolManager
+  protocolSnapshot?: ProtocolSpecSnapshot
   videoUploadUrl?: string
   video?: string | null // filepath to the video artifact
   screenshots?: {
@@ -93,11 +93,11 @@ type UploadArtifactOptions = {
 }
 
 const extractArtifactsFromOptions = async ({
-  video, videoUploadUrl, screenshots, screenshotUploadUrls, captureUploadUrl, protocolCaptureMeta, protocolManager,
+  video, videoUploadUrl, screenshots, screenshotUploadUrls, captureUploadUrl, protocolCaptureMeta, protocolSnapshot,
 }: Pick<UploadArtifactOptions,
 'video' | 'videoUploadUrl' |
 'screenshots' | 'screenshotUploadUrls' |
-'captureUploadUrl' | 'protocolManager' | 'protocolCaptureMeta'
+'captureUploadUrl' | 'protocolSnapshot' | 'protocolCaptureMeta'
 >): Promise<IArtifact[]> => {
   const artifacts: IArtifact[] = []
 
@@ -120,20 +120,20 @@ const extractArtifactsFromOptions = async ({
   }
 
   try {
-    const protocolFilePath = protocolManager?.getArchivePath()
+    const protocolFilePath = protocolSnapshot?.getArchivePath()
 
-    const shouldAddProtocolArtifact = protocolManager && protocolFilePath && captureUploadUrl && !protocolManager.hasFatalError()
+    const shouldAddProtocolArtifact = protocolSnapshot && protocolFilePath && captureUploadUrl && !protocolSnapshot.hasFatalError()
 
     debug('should add protocol artifact? %o', {
       protocolFilePath,
       captureUploadUrl,
-      protocolManager: !!protocolManager,
-      fatalError: protocolManager?.hasFatalError(),
+      protocolSnapshot: !!protocolSnapshot,
+      fatalError: protocolSnapshot?.hasFatalError(),
       shouldAddProtocolArtifact,
     })
 
     if (shouldAddProtocolArtifact) {
-      const protocolArtifact = await createProtocolArtifact(protocolFilePath, captureUploadUrl, protocolManager)
+      const protocolArtifact = await createProtocolArtifact(protocolFilePath, captureUploadUrl, protocolSnapshot)
 
       debug(protocolArtifact)
       if (protocolArtifact) {
@@ -142,7 +142,7 @@ const extractArtifactsFromOptions = async ({
     } else if (protocolCaptureMeta.url && !captureUploadUrl) {
       const err = new Error('Invalid or missing Test Replay upload URL')
 
-      protocolManager?.addFatalError('protocolUploadUrl', err)
+      protocolSnapshot?.addFatalError('protocolUploadUrl', err)
     }
   } catch (e) {
     debug('Error creating protocol artifact: %o', e)
@@ -151,8 +151,18 @@ const extractArtifactsFromOptions = async ({
   return artifacts
 }
 
-export const uploadArtifacts = async (options: UploadArtifactOptions) => {
-  const { protocolManager, protocolCaptureMeta, quiet, runId, instanceId, spec, platform, projectId } = options
+export type PreparedArtifactUploads = {
+  artifacts: IArtifact[]
+  options: UploadArtifactOptions
+}
+
+/**
+ * Settles which of a spec's artifacts will be uploaded and prints the upload
+ * manifest. Reads nothing that the next spec changes, so the uploads that
+ * follow can run alongside it.
+ */
+export const prepareArtifactUploads = async (options: UploadArtifactOptions): Promise<PreparedArtifactUploads> => {
+  const { protocolSnapshot, protocolCaptureMeta, quiet } = options
 
   const priority = {
     [ArtifactKinds.VIDEO]: 0,
@@ -163,30 +173,28 @@ export const uploadArtifacts = async (options: UploadArtifactOptions) => {
   // Checking protocol fatal errors here, because if there is no fatal error
   // but protocol is enabled and there is no archive path, we want to detect
   // and establish a fatal error
-  const preArtifactExtractionFatalError = protocolManager?.getFatalError()
+  const preArtifactExtractionFatalError = protocolSnapshot?.getFatalError()
 
   /**
    * sometimes, protocolManager initializes both without an archive path and without recording an internal
    * fatal error. Test Replay initialization should be refactored in order to capture this state more appropriately.
    */
   debug({
-    archivePath: protocolManager?.getArchivePath(),
-    protocolManager: !!protocolManager,
+    archivePath: protocolSnapshot?.getArchivePath(),
+    protocolSnapshot: !!protocolSnapshot,
     preArtifactExtractionFatalError,
     protocolCaptureMeta,
   })
 
-  if (protocolManager && (!protocolManager.getArchivePath() && !preArtifactExtractionFatalError && !protocolCaptureMeta.disabledMessage && protocolCaptureMeta.url)) {
-    protocolManager.addFatalError('UNKNOWN', new Error('Unable to determine Test Replay archive location'))
+  if (protocolSnapshot && (!protocolSnapshot.getArchivePath() && !preArtifactExtractionFatalError && !protocolCaptureMeta.disabledMessage && protocolCaptureMeta.url)) {
+    protocolSnapshot.addFatalError('UNKNOWN', new Error('Unable to determine Test Replay archive location'))
   }
 
   const artifacts = (await extractArtifactsFromOptions(options)).sort((a, b) => {
     return priority[a.reportKey] - priority[b.reportKey]
   })
 
-  let uploadReport: UpdateInstanceArtifactsPayload = { video: undefined, screenshots: [], protocol: undefined }
-
-  const postArtifactExtractionFatalError = protocolManager?.getFatalError()
+  const postArtifactExtractionFatalError = protocolSnapshot?.getFatalError()
 
   if (postArtifactExtractionFatalError) {
     if (postArtifactExtractionFatalError.captureMethod === 'protocolUploadUrl') {
@@ -202,32 +210,34 @@ export const uploadArtifacts = async (options: UploadArtifactOptions) => {
     debug('logging upload manifest: %o', {
       artifacts,
       protocolCaptureMeta,
-      fatalProtocolError: protocolManager?.getFatalError(),
+      fatalProtocolError: protocolSnapshot?.getFatalError(),
     })
 
-    logUploadManifest(artifacts, protocolCaptureMeta, protocolManager?.getFatalError())
+    logUploadManifest(artifacts, protocolCaptureMeta, protocolSnapshot?.getFatalError())
   }
+
+  return { artifacts, options }
+}
+
+/**
+ * Uploads what `prepareArtifactUploads` settled on, prints the results, reports
+ * Test Replay's non-fatal errors and tells Cloud how each upload went.
+ */
+export const uploadPreparedArtifacts = async ({ artifacts, options }: PreparedArtifactUploads) => {
+  const { protocolSnapshot, quiet, runId, instanceId, spec, platform, projectId } = options
 
   debug('preparing to upload artifacts: %o', artifacts)
 
-  let stopUploadActivityOutput: () => void | undefined
-
-  if (!quiet && artifacts.length) {
-    stopUploadActivityOutput = beginUploadActivityOutput()
-  }
+  let uploadReport: UpdateInstanceArtifactsPayload = { video: undefined, screenshots: [], protocol: undefined }
 
   try {
-    const uploadResults = await Promise.all(artifacts.map((artifact) => artifact.upload())).finally(() => {
-      if (stopUploadActivityOutput) {
-        stopUploadActivityOutput()
-      }
-    })
+    const uploadResults = await Promise.all(artifacts.map((artifact) => artifact.upload()))
 
     if (!quiet && uploadResults.length) {
-      logUploadResults(uploadResults, protocolManager?.getFatalError())
+      logUploadResults(uploadResults, protocolSnapshot?.getFatalError(), spec?.relativeToCommonRoot)
     }
 
-    const postUploadProtocolFatalError = protocolManager?.getFatalError()
+    const postUploadProtocolFatalError = protocolSnapshot?.getFatalError()
 
     if (postUploadProtocolFatalError && postUploadProtocolFatalError.captureMethod === 'uploadCaptureArtifact') {
       const error = postUploadProtocolFatalError.error
@@ -253,10 +263,10 @@ export const uploadArtifacts = async (options: UploadArtifactOptions) => {
     await exception.create(err)
   }
 
-  debug('checking for protocol errors', protocolManager?.hasErrors())
-  if (protocolManager) {
+  debug('checking for protocol errors', protocolSnapshot?.hasErrors())
+  if (protocolSnapshot) {
     try {
-      await protocolManager.reportNonFatalErrors({
+      await protocolSnapshot.reportNonFatalErrors({
         specName: spec.name,
         osName: platform.osName,
         projectSlug: projectId,

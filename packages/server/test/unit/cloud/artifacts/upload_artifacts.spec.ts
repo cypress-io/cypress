@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import path from 'path'
 import os from 'os'
 import { mkdtemp, remove, writeFile } from 'fs-extra'
-import { uploadArtifacts } from '../../../../lib/cloud/artifacts/upload_artifacts'
+import { prepareArtifactUploads, uploadPreparedArtifacts } from '../../../../lib/cloud/artifacts/upload_artifacts'
 
 const { updateInstanceArtifacts, warning } = vi.hoisted(() => {
   return { updateInstanceArtifacts: vi.fn(), warning: vi.fn() }
@@ -18,7 +18,7 @@ vi.mock('../../../../lib/errors', async (importOriginal) => {
   return { ...actual, warning }
 })
 
-describe('uploadArtifacts', () => {
+describe('prepareArtifactUploads and uploadPreparedArtifacts', () => {
   let tmp: string
 
   beforeEach(async () => {
@@ -37,7 +37,7 @@ describe('uploadArtifacts', () => {
 
     await writeFile(archivePath, 'replay archive')
 
-    const protocolManager: any = {
+    const protocolSnapshot: any = {
       getArchivePath: () => archivePath,
       getFatalError: () => fatalError,
       hasFatalError: () => Boolean(fatalError),
@@ -51,7 +51,7 @@ describe('uploadArtifacts', () => {
     }
 
     const options: any = {
-      protocolManager,
+      protocolSnapshot,
       captureUploadUrl: 'https://uploads.example.com/replay.tar',
       protocolCaptureMeta: { url: 'https://api.cypress.io/capture-protocol/script/abc123.js' },
       screenshots: [],
@@ -63,7 +63,7 @@ describe('uploadArtifacts', () => {
       projectId: 'ypt4pf',
     }
 
-    await uploadArtifacts(options)
+    await uploadPreparedArtifacts(await prepareArtifactUploads(options))
   }
 
   it.each([

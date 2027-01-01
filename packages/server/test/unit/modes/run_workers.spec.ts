@@ -20,6 +20,7 @@ import { connectToCoordinator } from '../../../lib/modes/run-workers/worker/chan
 import type { IpcEndpoint } from '../../../lib/modes/run-workers/worker/channel'
 import { bundleFromCoordinator, devServerSpecsToCoordinator, reportWorkerFinished, workerHooks } from '../../../lib/modes/run-workers/worker/clients'
 import type { RunResult } from '../../../lib/modes/results'
+import * as capture from '../../../lib/capture'
 
 const spec = (relative: string) => ({ relative, absolute: `/project/${relative}`, name: relative }) as any
 
@@ -461,6 +462,33 @@ describe('lib/modes/run-workers', () => {
       expect(callback).toHaveBeenCalled()
       expect(release()).toBe('one two')
       expect(process.stdout.write).toBe(write)
+    })
+
+    it('passes through what an upload job running under a capture redirect writes, so it stays out of the held spec\'s output', async () => {
+      const terminal = vi.spyOn(process.stdout, 'write').mockReturnValue(true)
+      const captured = capture.stdout()
+      const uploadOutput = new capture.OutputBuffer()
+      let finishUpload: () => void = () => {}
+      const upload = capture.redirect(uploadOutput, async () => {
+        await new Promise<void>((resolve) => finishUpload = resolve)
+        process.stdout.write('  (Uploaded Cloud Artifacts: login.cy.ts)\n')
+      })
+
+      try {
+        const release = holdStdout()
+
+        process.stdout.write('  Running:  checkout.cy.ts\n')
+        finishUpload()
+        await upload
+
+        expect(release()).toBe('  Running:  checkout.cy.ts\n')
+        expect(uploadOutput.toString()).toBe('  (Uploaded Cloud Artifacts: login.cy.ts)\n')
+        expect(captured.data).toStrictEqual([])
+        expect(terminal).not.toHaveBeenCalled()
+      } finally {
+        capture.restore()
+        terminal.mockRestore()
+      }
     })
   })
 

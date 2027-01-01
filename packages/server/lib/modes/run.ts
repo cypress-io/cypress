@@ -47,6 +47,7 @@ type TakeScreenshotProps = any
 type RunEachSpec = any
 type BeforeSpecRun = any
 type AfterSpecRun = any
+type AfterAllSpecsRun = () => Promise<void>
 type Project = NonNullable<ReturnType<typeof openProject['getProject']>>
 
 let currentSetScreenshotMetadata: SetScreenshotMetadata
@@ -869,10 +870,10 @@ function screenshotMetadata (data: any, resp: any) {
   }
 }
 
-async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, startWorkers?: () => void, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
+async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, headed: boolean, outputPath: string, specs: SpecWithRelativeRoot[], specPattern: string | RegExp | string[], beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, afterAllSpecsRun?: AfterAllSpecsRun, runUrl?: string, parallel?: boolean, group?: string, tag?: string, autoCancelAfterFailures?: number | false, testingType: TestingType, quiet: boolean, project: Project, onError: (err: Error) => void, exit: boolean, socketId: string, webSecurity: boolean, projectRoot: string, protocolManager?: ProtocolManagerShape, isWorker?: boolean, collectRuns?: (ownRuns: any[]) => Promise<any[]>, startWorkers?: () => void, shard?: ShardSummary } & Pick<Cfg, 'video' | 'videoCompression' | 'videosFolder'>) {
   if (globalThis.CY_TEST_MOCK?.runSpecs) return globalThis.CY_TEST_MOCK.runSpecs
 
-  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, startWorkers, shard } = options
+  const { config, browser, sys, headed, outputPath, specs, specPattern, beforeSpecRun, afterSpecRun, afterAllSpecsRun, runUrl, parallel, group, tag, autoCancelAfterFailures, protocolManager, isWorker, collectRuns, startWorkers, shard } = options
 
   const isHeadless = !headed
 
@@ -984,13 +985,20 @@ async function runSpecs (options: { config: Cfg, browser: Browser, sys: any, hea
 
   beforeRunSpan?.end()
 
-  const ownRuns = await iterateThroughSpecs({
-    specs,
-    config,
-    runEachSpec,
-    afterSpecRun,
-    beforeSpecRun,
-  })
+  let ownRuns: Awaited<ReturnType<typeof iterateThroughSpecs>>
+
+  try {
+    ownRuns = await iterateThroughSpecs({
+      specs,
+      config,
+      runEachSpec,
+      afterSpecRun,
+      beforeSpecRun,
+    })
+  } finally {
+    // record mode uploads a spec's artifacts while later specs run
+    await afterAllSpecsRun?.()
+  }
 
   const runs = collectRuns ? await collectRuns(ownRuns) : ownRuns
 
@@ -1327,7 +1335,7 @@ async function ready (options: ReadyOptions) {
     }
   }
 
-  async function runAllSpecs ({ beforeSpecRun, afterSpecRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, runUrl?: string, parallel?: boolean }) {
+  async function runAllSpecs ({ beforeSpecRun, afterSpecRun, afterAllSpecsRun, runUrl, parallel }: { beforeSpecRun?: BeforeSpecRun, afterSpecRun?: AfterSpecRun, afterAllSpecsRun?: AfterAllSpecsRun, runUrl?: string, parallel?: boolean }) {
     const cloudHooks = { beforeSpecRun, afterSpecRun }
     const coordinatorHooks = coordinator?.hooks(cloudHooks)
     const hooks = coordinatorChannel ? workerHooks(cloudHooks, coordinatorChannel) : coordinatorHooks ?? cloudHooks
@@ -1336,6 +1344,7 @@ async function ready (options: ReadyOptions) {
       autoCancelAfterFailures,
       beforeSpecRun: hooks.beforeSpecRun,
       afterSpecRun: hooks.afterSpecRun,
+      afterAllSpecsRun,
       projectRoot,
       socketId,
       parallel,

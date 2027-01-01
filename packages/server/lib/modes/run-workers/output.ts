@@ -1,3 +1,4 @@
+import { isRedirected } from '../../capture'
 import { SPEC_END_DELIMITER } from './protocol'
 
 /** Splits a worker's stdout into whole-spec blocks. */
@@ -25,13 +26,20 @@ export class SpecOutputBuffer {
   }
 }
 
-/** Holds everything written to stdout until the returned function is called, which restores stdout and returns what was held. */
+/**
+ * Holds what is written to stdout until the returned function is called, which restores stdout and returns what was held.
+ * Writes made under `capture.redirect` pass through, so they reach that redirect's buffer.
+ */
 export function holdStdout (): () => string {
   const held: string[] = []
   const { write } = process.stdout
   const { log } = process
 
   process.stdout.write = ((chunk: string | Uint8Array, ...args: unknown[]) => {
+    // record mode uploads the previous spec's artifacts while this spec runs, and
+    // what that upload prints belongs to the previous spec, so the capture below keeps it
+    if (isRedirected()) return Reflect.apply(write, process.stdout, [chunk, ...args])
+
     held.push(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString())
 
     const callback = args.find((arg): arg is () => void => typeof arg === 'function')
@@ -45,6 +53,8 @@ export function holdStdout (): () => string {
   // Electron writes through process.log instead of stdout on Windows
   if (log) {
     process.log = (str: string) => {
+      if (isRedirected()) return log(str)
+
       held.push(str)
     }
   }

@@ -67,12 +67,6 @@ Fix the error in your code and re-run your tests.
   - Screenshot - Nothing to upload 
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
-
-  - Video - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/videos/record_error.cy.js.mp4
-
 ────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                                                     
   Running:  record_fail.cy.js                                                               (2 of 4)
@@ -132,12 +126,9 @@ Because this error occurred during a \`before each\` hook we are skipping the re
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_fail.cy.js/record fails -- fails 1 -- before each hook (failed).png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
+  (Uploaded Cloud Artifacts: record_error.cy.js)
 
-  (Uploaded Cloud Artifacts)
-
-  - Video - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/videos/record_fail.cy.js.mp4
-  - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 2/2 /XXX/XXX/XXX/cypress/screenshots/record_fail.cy.js/record fails -- fails 1 -- before each hook (failed).png
+  - Video - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/videos/record_error.cy.js.mp4
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                                                     
@@ -182,11 +173,10 @@ plugin stdout
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
+  (Uploaded Cloud Artifacts: record_fail.cy.js)
 
-  (Uploaded Cloud Artifacts)
-
-  - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
+  - Video - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/videos/record_fail.cy.js.mp4
+  - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 2/2 /XXX/XXX/XXX/cypress/screenshots/record_fail.cy.js/record fails -- fails 1 -- before each hook (failed).png
 
 ────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                                                     
@@ -250,9 +240,11 @@ We dynamically generated a new test to display this failure.
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_uncaught.cy.js/An uncaught error was detected outside of a test (failed).png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
-  (Uploaded Cloud Artifacts)
+  - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
+
+  (Uploaded Cloud Artifacts: record_uncaught.cy.js)
 
   - Video - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/videos/record_uncaught.cy.js.mp4
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 2/2 /XXX/XXX/XXX/cypress/screenshots/record_uncaught.cy.js/An uncaught error was detected outside of a test (failed).png
@@ -1056,9 +1048,7 @@ plugin stdout
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -1578,9 +1568,7 @@ exports['e2e record api interaction errors update instance stdout warns but proc
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 Warning: We encountered an error communicating with our servers.
@@ -1673,9 +1661,7 @@ exports['e2e record api interaction errors uploading assets warns but proceeds 1
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Video - Failed Uploading after Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/videos/record_pass.cy.js.mp4 - 500 - "Internal Server Error"
   - Screenshot - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png - 500 - "Internal Server Error"
@@ -1919,9 +1905,7 @@ https://on.cypress.io/dashboard/organizations/org-id-1234/billing
   - Video - Nothing to upload 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2008,9 +1992,7 @@ https://on.cypress.io/dashboard/organizations/org-id-1234/billing
   - Video - Nothing to upload 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2095,9 +2077,7 @@ https://on.cypress.io/dashboard/organizations/org-id-1234/billing
   - Video - Nothing to upload 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2182,9 +2162,7 @@ https://on.cypress.io/dashboard/organizations/org-id-1234/billing
   - Video - Nothing to upload 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2269,9 +2247,7 @@ https://on.cypress.io/dashboard/organizations/org-id-1234/billing
   - Video - Nothing to upload 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2356,9 +2332,7 @@ https://on.cypress.io/dashboard/organizations/org-id-1234/billing
   - Video - Nothing to upload 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2449,9 +2423,7 @@ Details:
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2532,9 +2504,7 @@ exports['e2e record capture-protocol disabled messaging displays disabled messag
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is only supported in Chromium browsers
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2618,12 +2588,6 @@ https://on.cypress.io/renderer-process-crashed
   - Screenshot - Nothing to upload 
   - Test Replay - 1 kB
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
-
-  - Test Replay - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1
-
 ────────────────────────────────────────────────────────────────────────────────────────────────────
                                                                                                     
   Running:  record_pass.cy.js                                                               (2 of 2)
@@ -2666,9 +2630,11 @@ https://on.cypress.io/renderer-process-crashed
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay 
 
-  Uploading Cloud Artifacts: . . . . .
+  (Uploaded Cloud Artifacts: chrome_tab_crash.cy.js)
 
-  (Uploaded Cloud Artifacts)
+  - Test Replay - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1
+
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 2/2
@@ -2752,9 +2718,7 @@ exports['e2e record capture-protocol enabled protocol runtime errors db size too
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - 1 kB
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 - Spec recording too large: artifact is 1024 bytes, limit is 200 bytes
@@ -2852,9 +2816,7 @@ Error: Error instantiating Protocol Capture
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Capturing - Error instantiating Protocol Capture
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -2947,9 +2909,7 @@ Error: Error in beforeSpec
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Capturing - Error in beforeSpec
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -3042,9 +3002,7 @@ Error: error in beforeTest
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Capturing - error in beforeTest
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -3125,9 +3083,7 @@ exports['e2e record capture-protocol enabled protocol runtime errors non-fatal e
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - 1 kB
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 2/2
@@ -3222,9 +3178,7 @@ Error: Error downloading capture code: 500 - "500 - Internal Server Error"
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Capturing - Error downloading capture code: 500 - "500 - Internal Server Error"
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -3305,9 +3259,7 @@ exports['capture-protocol api errors error report 500 continues 1'] = `
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - 1 kB
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 - request to http://fake.test/url failed, reason: getaddrinfo ENOTFOUND fake.test
@@ -3399,9 +3351,7 @@ exports['e2e record capture-protocol enabled passing retrieves the capture proto
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - 1 kB
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 2/2
@@ -3483,9 +3433,7 @@ exports['capture-protocol api errors upload 500 - tries 3 times and fails contin
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay 
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 - http://localhost:1234/capture-protocol/upload/?x-amz-credential=XXXXXXXX&x-amz-signature=XXXXXXXXXXXXX responded with 500 Internal Server Error
@@ -3575,9 +3523,7 @@ exports['capture-protocol api errors upload 503 - tries 3 times and fails contin
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay 
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 - http://localhost:1234/capture-protocol/upload/?x-amz-credential=XXXXXXXX&x-amz-signature=XXXXXXXXXXXXX responded with 503 Service Unavailable
@@ -3703,9 +3649,7 @@ Error: File not found: /os/tmpdir/cypress/protocol/e9e81b5e-cc58-4026-b2ff-8ae31
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Capturing - File not found: /os/tmpdir/cypress/protocol/e9e81b5e-cc58-4026-b2ff-8ae3161435a6.tar
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -3795,9 +3739,7 @@ exports['capture-protocol api errors upload network error retries 3 times, warns
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay 
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 - request to http://fake.test/url failed, reason: getaddrinfo ENOTFOUND fake.test
@@ -3889,9 +3831,7 @@ exports['e2e record api interaction errors update instance artifacts warns but p
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -4070,9 +4010,7 @@ Error: Error downloading capture code: Unable to verify protocol signature
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Capturing - Error downloading capture code: Unable to verify protocol signature
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 
@@ -4153,9 +4091,7 @@ exports['capture-protocol api errors upload 400 - does not retry, as 400 is not 
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - 1 kB
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/2 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Failed Uploading after Xm, Ys ZZ.ZZms 2/2 - http://localhost:1234/capture-protocol/upload/?x-amz-credential=XXXXXXXX&x-amz-signature=XXXXXXXXXXXXX responded with 400 Bad Request
@@ -4277,9 +4213,7 @@ We will retry 3 more times in X second(s)...
   - Screenshot - 1 kB /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
   - Test Replay - Nothing to upload - Test Replay is disabled for this project. Enable Test Replay in Cloud project settings
 
-  Uploading Cloud Artifacts: . . . . .
-
-  (Uploaded Cloud Artifacts)
+  (Uploaded Cloud Artifacts: record_pass.cy.js)
 
   - Screenshot - Done Uploading 1 kB in Xm, Ys ZZ.ZZms 1/1 /XXX/XXX/XXX/cypress/screenshots/record_pass.cy.js/yay it passes.png
 

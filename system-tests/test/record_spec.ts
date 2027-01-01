@@ -17,6 +17,8 @@ import {
   enableCaptureProtocol,
   getRequestUrls,
   getRequests,
+  getRequestUrlsByInstance,
+  getInstanceIdForSpec,
   postRunResponse,
   postRunResponseWithWarnings,
   postRunInstanceResponse,
@@ -40,12 +42,44 @@ const { runId, groupId, runUrl } = postRunResponse
 let { machineId, tags } = postRunResponse
 const { instanceId } = postRunInstanceResponse
 
-describe('e2e record', () => {
-  beforeEach(() => {
-    // uploads happen too fast to be captured by these tests without tuning these values
-    process.env.CYPRESS_UPLOAD_ACTIVITY_INTERVAL = '100'
-  })
+// A spec's uploads run while the next spec is claimed and run, so requests from
+// different instances interleave. Each instance's own requests stay in order.
+const instanceRequest = (id: string, url: string) => {
+  const request = getRequests().find((r) => r.instanceId === id && r.url === url)
 
+  expect(request, `${url} for instance ${id}`).to.exist
+
+  return request!
+}
+
+// Cloud needs only spec N's POST /results before the claim of spec N+1.
+const expectEachClaimAfterPreviousResults = () => {
+  const requests = getRequests()
+  const claims = requests.filter((r) => r.url === `POST /runs/${runId}/instances`)
+
+  claims.slice(1).forEach((claim, i) => {
+    const previousResults = requests.findIndex((r) => r.url === `POST /instances/${claims[i].instanceId}/results`)
+
+    if (previousResults !== -1) {
+      expect(requests.indexOf(claim), `claim after POST /results of ${claims[i].instanceId}`).to.be.greaterThan(previousResults)
+    }
+  })
+}
+
+// Checks each spec's requests in order, given the spec's instance id, and that
+// the last claim, which gets no spec, makes no other request.
+const expectRequestsPerSpec = (expected: Record<string, (id: string) => string[]>) => {
+  const byInstance = getRequestUrlsByInstance()
+  const specInstances = _.mapKeys(expected, (_urls, spec) => getInstanceIdForSpec(spec))
+  const otherInstances = _.omit(byInstance, Object.keys(specInstances))
+
+  expect(_.pick(byInstance, Object.keys(specInstances))).to.deep.eq(_.mapValues(specInstances, (urls, id) => urls(id)))
+  expect(Object.values(otherInstances), 'instances without a spec').to.deep.eq([[`POST /runs/${runId}/instances`]])
+
+  expectEachClaimAfterPreviousResults()
+}
+
+describe('e2e record', () => {
   context('passing', () => {
     setupStubbedServer(createRoutes())
 
@@ -71,50 +105,61 @@ describe('e2e record', () => {
       expect(stdout).to.include('Run URL:')
       expect(stdout).to.include(runUrl)
 
-      const urls = getRequestUrls()
       const requests = getRequests()
+      const [errorSpec, failSpec, passSpec, uncaughtSpec] = [
+        'cypress/e2e/record_error.cy.js',
+        'cypress/e2e/record_fail.cy.js',
+        'cypress/e2e/record_pass.cy.js',
+        'cypress/e2e/record_uncaught.cy.js',
+      ].map(getInstanceIdForSpec)
 
-      const instanceReqs = urls.slice(0, 26)
+      expect(requests[0].url).to.eq('POST /runs')
 
-      expect(instanceReqs).to.deep.eq([
-        // first create run request
-        'POST /runs',
-
-        // spec 1
-        `POST /runs/${runId}/instances`,
-        // no instances/:id/tests because spec failed during eval
-        `POST /instances/${instanceId}/results`,
-        'PUT /videos/video.mp4',
-        `PUT /instances/${instanceId}/artifacts`,
-        `PUT /instances/${instanceId}/stdout`,
-
-        // spec 2
-        `POST /runs/${runId}/instances`,
-        `POST /instances/${instanceId}/tests`,
-        `POST /instances/${instanceId}/results`,
-        'PUT /videos/video.mp4',
-        'PUT /screenshots/1.png',
-        `PUT /instances/${instanceId}/artifacts`,
-        `PUT /instances/${instanceId}/stdout`,
-
-        // spec 3
-        `POST /runs/${runId}/instances`,
-        `POST /instances/${instanceId}/tests`,
-        `POST /instances/${instanceId}/results`,
-        // no video because no tests failed
-        'PUT /screenshots/1.png',
-        `PUT /instances/${instanceId}/artifacts`,
-        `PUT /instances/${instanceId}/stdout`,
-
-        // spec 4
-        `POST /runs/${runId}/instances`,
-        `POST /instances/${instanceId}/tests`,
-        `POST /instances/${instanceId}/results`,
-        'PUT /videos/video.mp4',
-        'PUT /screenshots/1.png',
-        `PUT /instances/${instanceId}/artifacts`,
-        `PUT /instances/${instanceId}/stdout`,
-      ])
+      expectRequestsPerSpec({
+        'cypress/e2e/record_error.cy.js': (id) => {
+          return [
+            `POST /runs/${runId}/instances`,
+            // no instances/:id/tests because spec failed during eval
+            `POST /instances/${id}/results`,
+            'PUT /videos/video.mp4',
+            `PUT /instances/${id}/artifacts`,
+            `PUT /instances/${id}/stdout`,
+          ]
+        },
+        'cypress/e2e/record_fail.cy.js': (id) => {
+          return [
+            `POST /runs/${runId}/instances`,
+            `POST /instances/${id}/tests`,
+            `POST /instances/${id}/results`,
+            'PUT /videos/video.mp4',
+            'PUT /screenshots/1.png',
+            `PUT /instances/${id}/artifacts`,
+            `PUT /instances/${id}/stdout`,
+          ]
+        },
+        'cypress/e2e/record_pass.cy.js': (id) => {
+          return [
+            `POST /runs/${runId}/instances`,
+            `POST /instances/${id}/tests`,
+            `POST /instances/${id}/results`,
+            // no video because no tests failed
+            'PUT /screenshots/1.png',
+            `PUT /instances/${id}/artifacts`,
+            `PUT /instances/${id}/stdout`,
+          ]
+        },
+        'cypress/e2e/record_uncaught.cy.js': (id) => {
+          return [
+            `POST /runs/${runId}/instances`,
+            `POST /instances/${id}/tests`,
+            `POST /instances/${id}/results`,
+            'PUT /videos/video.mp4',
+            'PUT /screenshots/1.png',
+            `PUT /instances/${id}/artifacts`,
+            `PUT /instances/${id}/stdout`,
+          ]
+        },
+      })
 
       const postRun = requests[0]
 
@@ -131,13 +176,13 @@ describe('e2e record', () => {
       expect(postRun.body.specPattern).to.eq('cypress/e2e/record*')
       expect(postRun.body.testingType).to.eq('e2e')
 
-      const firstInstance = requests[1]
+      const firstInstance = instanceRequest(errorSpec, `POST /runs/${runId}/instances`)
 
       expect(firstInstance.body.groupId).to.eq(groupId)
       expect(firstInstance.body.machineId).to.eq(machineId)
       expect(firstInstance.body.spec).to.eq(null)
 
-      const firstInstancePostResults = requests[2]
+      const firstInstancePostResults = instanceRequest(errorSpec, `POST /instances/${errorSpec}/results`)
 
       expect(firstInstancePostResults.body.exception).to.include('Oops...we found an error preparing this test file')
       expect(firstInstancePostResults.body.tests).to.be.null
@@ -147,23 +192,24 @@ describe('e2e record', () => {
       expect(firstInstancePostResults.body.stats.failures).to.eq(1)
       expect(firstInstancePostResults.body.stats.passes).to.eq(0)
 
-      const firstInstanceStdout = requests[5]
+      const firstInstanceStdout = instanceRequest(errorSpec, `PUT /instances/${errorSpec}/stdout`)
 
       expect(firstInstanceStdout.body.stdout).to.include('record_error.cy.js')
+      expect(firstInstanceStdout.body.stdout).to.include('(Uploaded Cloud Artifacts: record_error.cy.js)')
 
-      const secondInstance = requests[6]
+      const secondInstance = instanceRequest(failSpec, `POST /runs/${runId}/instances`)
 
       expect(secondInstance.body.groupId).to.eq(groupId)
       expect(secondInstance.body.machineId).to.eq(machineId)
       expect(secondInstance.body.spec).to.eq(null)
 
-      const secondInstancePostTests = requests[7].body
+      const secondInstancePostTests = instanceRequest(failSpec, `POST /instances/${failSpec}/tests`).body
 
       expect(secondInstancePostTests.tests).length(2)
       expect(secondInstancePostTests.hooks).length(1)
       expect(secondInstancePostTests.config).is.an('object')
 
-      const secondInstancePostResults = requests[8]
+      const secondInstancePostResults = instanceRequest(failSpec, `POST /instances/${failSpec}/results`)
 
       expect(secondInstancePostResults.body.exception).to.be.null
       expect(secondInstancePostResults.body.tests).to.have.length(2)
@@ -175,24 +221,24 @@ describe('e2e record', () => {
       expect(secondInstancePostResults.body.hooks).not.exist
       expect(secondInstancePostResults.body.cypressConfig).not.exist
 
-      const secondInstanceStdout = requests[12]
+      const secondInstanceStdout = instanceRequest(failSpec, `PUT /instances/${failSpec}/stdout`)
 
       expect(secondInstanceStdout.body.stdout).to.include('record_fail.cy.js')
       expect(secondInstanceStdout.body.stdout).not.to.include('record_error.cy.js')
 
-      const thirdInstance = requests[13]
+      const thirdInstance = instanceRequest(passSpec, `POST /runs/${runId}/instances`)
 
       expect(thirdInstance.body.groupId).to.eq(groupId)
       expect(thirdInstance.body.machineId).to.eq(machineId)
       expect(thirdInstance.body.spec).to.eq(null)
 
-      const thirdInstancePostTests = requests[14].body
+      const thirdInstancePostTests = instanceRequest(passSpec, `POST /instances/${passSpec}/tests`).body
 
       expect(thirdInstancePostTests.tests).length(2)
       expect(thirdInstancePostTests.hooks).length(0)
       expect(thirdInstancePostTests.config).is.an('object')
 
-      const thirdInstancePostResults = requests[15]
+      const thirdInstancePostResults = instanceRequest(passSpec, `POST /instances/${passSpec}/results`)
 
       expect(thirdInstancePostResults.body.exception).to.be.null
       expect(thirdInstancePostResults.body.tests).to.have.length(2)
@@ -202,7 +248,7 @@ describe('e2e record', () => {
       expect(thirdInstancePostResults.body.stats.failures).to.eq(0)
       expect(thirdInstancePostResults.body.stats.pending).to.eq(1)
 
-      const thirdInstanceStdout = requests[18]
+      const thirdInstanceStdout = instanceRequest(passSpec, `PUT /instances/${passSpec}/stdout`)
 
       console.log('13')
 
@@ -212,7 +258,7 @@ describe('e2e record', () => {
       expect(thirdInstanceStdout.body.stdout).to.include('plugin stdout')
       expect(thirdInstanceStdout.body.stdout).to.not.include('plugin stderr')
 
-      const fourthInstance = requests[19]
+      const fourthInstance = instanceRequest(uncaughtSpec, `POST /runs/${runId}/instances`)
 
       console.log('14')
 
@@ -220,7 +266,7 @@ describe('e2e record', () => {
       expect(fourthInstance.body.machineId).to.eq(machineId)
       expect(fourthInstance.body.spec).to.eq(null)
 
-      const fourthInstancePostResults = requests[21]
+      const fourthInstancePostResults = instanceRequest(uncaughtSpec, `POST /instances/${uncaughtSpec}/results`)
 
       console.log('15')
 
@@ -231,7 +277,7 @@ describe('e2e record', () => {
       expect(fourthInstancePostResults.body.stats.failures).to.eq(1)
       expect(fourthInstancePostResults.body.stats.passes).to.eq(0)
 
-      const forthInstanceStdout = requests[25]
+      const forthInstanceStdout = instanceRequest(uncaughtSpec, `PUT /instances/${uncaughtSpec}/stdout`)
 
       console.log('18')
 
@@ -459,20 +505,21 @@ describe('e2e record', () => {
         expectedExitCode: 0,
       })
 
-      expect(getRequestUrls()).deep.eq([
-        'POST /runs',
-        `POST /runs/${runId}/instances`,
-        `POST /instances/${instanceId}/tests`,
-        `POST /instances/${instanceId}/results`,
-        `PUT /instances/${instanceId}/artifacts`,
-        `PUT /instances/${instanceId}/stdout`,
-        `POST /runs/${runId}/instances`,
-        `POST /instances/${instanceId}/tests`,
-        `POST /instances/${instanceId}/results`,
-        `PUT /instances/${instanceId}/artifacts`,
-        `PUT /instances/${instanceId}/stdout`,
-        `POST /runs/${runId}/instances`,
-      ])
+      const emptySpecRequests = (id: string) => {
+        return [
+          `POST /runs/${runId}/instances`,
+          `POST /instances/${id}/tests`,
+          `POST /instances/${id}/results`,
+          `PUT /instances/${id}/artifacts`,
+          `PUT /instances/${id}/stdout`,
+        ]
+      }
+
+      expect(getRequestUrls()[0]).to.eq('POST /runs')
+      expectRequestsPerSpec({
+        'cypress/e2e/empty_suite.cy.js': emptySpecRequests,
+        'cypress/e2e/empty.cy.js': emptySpecRequests,
+      })
     })
   })
 
@@ -721,6 +768,26 @@ describe('e2e record', () => {
 
     }))
 
+    const expectSkippedFirstSpec = () => {
+      expectRequestsPerSpec({
+        'cypress/e2e/a_record_instantfail.cy.js': (id) => {
+          return [
+            `POST /runs/${runId}/instances`,
+            `POST /instances/${id}/tests`,
+          ]
+        },
+        'cypress/e2e/b_record.cy.js': (id) => {
+          return [
+            `POST /runs/${runId}/instances`,
+            `POST /instances/${id}/tests`,
+            `POST /instances/${id}/results`,
+            `PUT /instances/${id}/artifacts`,
+            `PUT /instances/${id}/stdout`,
+          ]
+        },
+      })
+    }
+
     it('records tests and exits without executing', async function () {
       await systemTests.exec(this, {
         key: 'f858a2bc-b469-4e48-be67-0876339ee7e1',
@@ -733,17 +800,8 @@ describe('e2e record', () => {
 
       const requests = getRequests()
 
-      expect(getRequestUrls()).deep.eq([
-        'POST /runs',
-        'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
-        'POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/tests',
-        'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
-        'POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/tests',
-        'POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/results',
-        'PUT /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/artifacts',
-        'PUT /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/stdout',
-        'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
-      ])
+      expect(requests[0].url).to.eq('POST /runs')
+      expectSkippedFirstSpec()
 
       console.log(requests[0].body.runnerCapabilities)
       expect(requests[0].body).property('runnerCapabilities').deep.eq({
@@ -767,17 +825,8 @@ describe('e2e record', () => {
         expectedExitCode: 1,
       })
 
-      expect(getRequestUrls()).deep.eq([
-        'POST /runs',
-        'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
-        'POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/tests',
-        'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
-        'POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/tests',
-        'POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/results',
-        'PUT /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/artifacts',
-        'PUT /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/stdout',
-        'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
-      ])
+      expect(getRequestUrls()[0]).to.eq('POST /runs')
+      expectSkippedFirstSpec()
     })
   })
 
@@ -1674,18 +1723,19 @@ describe('e2e record', () => {
           snapshot: true,
         })
         .then(() => {
-          const urls = getRequestUrls()
-
-          expect(urls).to.deep.eq([
-            'POST /runs',
-            `POST /runs/${runId}/instances`,
-            `POST /instances/${instanceId}/tests`,
-            `POST /instances/${instanceId}/results`,
-            'PUT /screenshots/1.png',
-            `PUT /instances/${instanceId}/artifacts`,
-            `PUT /instances/${instanceId}/stdout`,
-            `POST /runs/${runId}/instances`,
-          ])
+          expect(getRequestUrls()[0]).to.eq('POST /runs')
+          expectRequestsPerSpec({
+            'cypress/e2e/record_pass.cy.js': (id) => {
+              return [
+                `POST /runs/${runId}/instances`,
+                `POST /instances/${id}/tests`,
+                `POST /instances/${id}/results`,
+                'PUT /screenshots/1.png',
+                `PUT /instances/${id}/artifacts`,
+                `PUT /instances/${id}/stdout`,
+              ]
+            },
+          })
         })
       })
     })
@@ -1722,19 +1772,20 @@ describe('e2e record', () => {
           },
         })
         .then(() => {
-          const urls = getRequestUrls()
-
-          expect(urls).to.deep.eq([
-            'POST /runs',
-            `POST /runs/${runId}/instances`,
-            `POST /instances/${instanceId}/tests`,
-            `POST /instances/${instanceId}/results`,
-            'PUT /screenshots/1.png',
-            'PUT /videos/video.mp4',
-            `PUT /instances/${instanceId}/artifacts`,
-            `PUT /instances/${instanceId}/stdout`,
-            `POST /runs/${runId}/instances`,
-          ])
+          expect(getRequestUrls()[0]).to.eq('POST /runs')
+          expectRequestsPerSpec({
+            'cypress/e2e/record_pass.cy.js': (id) => {
+              return [
+                `POST /runs/${runId}/instances`,
+                `POST /instances/${id}/tests`,
+                `POST /instances/${id}/results`,
+                'PUT /screenshots/1.png',
+                'PUT /videos/video.mp4',
+                `PUT /instances/${id}/artifacts`,
+                `PUT /instances/${id}/stdout`,
+              ]
+            },
+          })
         })
       })
     })
@@ -1761,18 +1812,19 @@ describe('e2e record', () => {
           snapshot: true,
         })
         .then(() => {
-          const urls = getRequestUrls()
-
-          expect(urls).to.deep.eq([
-            'POST /runs',
-            `POST /runs/${runId}/instances`,
-            `POST /instances/${instanceId}/tests`,
-            `POST /instances/${instanceId}/results`,
-            'PUT /screenshots/1.png',
-            `PUT /instances/${instanceId}/artifacts`,
-            `PUT /instances/${instanceId}/stdout`,
-            `POST /runs/${runId}/instances`,
-          ])
+          expect(getRequestUrls()[0]).to.eq('POST /runs')
+          expectRequestsPerSpec({
+            'cypress/e2e/record_pass.cy.js': (id) => {
+              return [
+                `POST /runs/${runId}/instances`,
+                `POST /instances/${id}/tests`,
+                `POST /instances/${id}/results`,
+                'PUT /screenshots/1.png',
+                `PUT /instances/${id}/artifacts`,
+                `PUT /instances/${id}/stdout`,
+              ]
+            },
+          })
         })
       })
     })
@@ -1840,8 +1892,10 @@ describe('e2e record', () => {
         })
         .then(() => {
           const urls = getRequestUrls()
+          // the last claim can come before the spec's uploads finish
+          const lastClaim = urls.lastIndexOf('POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances')
 
-          expect(urls).to.deep.eq([
+          expect(urls.filter((_url, i) => i !== lastClaim)).to.deep.eq([
             'POST /runs',
             'POST /runs',
             'POST /runs',
@@ -1853,8 +1907,9 @@ describe('e2e record', () => {
             'PUT /screenshots/1.png',
             'PUT /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/artifacts',
             'PUT /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/stdout',
-            'POST /runs/00748421-e035-4a3d-8604-8468cc48bdb5/instances',
           ])
+
+          expect(lastClaim).to.be.greaterThan(urls.indexOf('POST /instances/e9e81b5e-cc58-4026-b2ff-8ae3161435a6/results'))
         })
       })
     })
@@ -3013,11 +3068,6 @@ describe('e2e record', () => {
 })
 
 describe('capture-protocol api errors', () => {
-  beforeEach(() => {
-    // uploads happen too fast to be captured by these tests without tuning these values
-    process.env.CYPRESS_UPLOAD_ACTIVITY_INTERVAL = '100'
-  })
-
   enableCaptureProtocol()
 
   const stubbedServerWithErrorOn = (endpoint, numberOfFailuresBeforeSuccess = Number.MAX_SAFE_INTEGER, status = 500, mimeType = 'text/plain', responseBody = '') => {

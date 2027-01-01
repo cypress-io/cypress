@@ -1,6 +1,6 @@
 import fs from 'fs/promises'
 import { existsSync } from 'fs'
-import type { ProtocolManager } from '../protocol'
+import type { ProtocolSpecSnapshot } from '../protocol'
 import type { IArtifact, ArtifactUploadStrategy, ArtifactUploadResult } from './artifact'
 import { Artifact, ArtifactKinds } from './artifact'
 import Debug from 'debug'
@@ -15,16 +15,16 @@ interface ProtocolUploadStrategyResult {
   }
 }
 
-const createProtocolUploadStrategy = (protocolManager: ProtocolManager) => {
+const createProtocolUploadStrategy = (protocolSnapshot: ProtocolSpecSnapshot) => {
   const strategy: ArtifactUploadStrategy<Promise<ProtocolUploadStrategyResult | Record<string, never>>> =
     async (filePath, uploadUrl, fileSize) => {
-      const fatalError = protocolManager.getFatalError()
+      const fatalError = protocolSnapshot.getFatalError()
 
       if (fatalError) {
         throw fatalError.error
       }
 
-      const res = await protocolManager.uploadCaptureArtifact({ uploadUrl, fileSize, filePath })
+      const res = await protocolSnapshot.uploadCaptureArtifact({ uploadUrl, fileSize, filePath })
 
       return res ?? {}
     }
@@ -32,7 +32,7 @@ const createProtocolUploadStrategy = (protocolManager: ProtocolManager) => {
   return strategy
 }
 
-export const createProtocolArtifact = async (filePath: string, uploadUrl: string, protocolManager: ProtocolManager): Promise<IArtifact | undefined> => {
+export const createProtocolArtifact = async (filePath: string, uploadUrl: string, protocolSnapshot: ProtocolSpecSnapshot): Promise<IArtifact | undefined> => {
   let size: number | undefined
 
   debug('statting file path', filePath)
@@ -43,26 +43,26 @@ export const createProtocolArtifact = async (filePath: string, uploadUrl: string
     size = stat.size
   } catch (e) {
     debug('failed to stat protocol artifact filepath: ', e)
-    protocolManager.addFatalError('uploadCaptureArtifact', new Error(`File not found: ${filePath}`))
+    protocolSnapshot.addFatalError('uploadCaptureArtifact', new Error(`File not found: ${filePath}`))
   }
 
-  return size !== undefined ? new Artifact('protocol', filePath, uploadUrl, size, createProtocolUploadStrategy(protocolManager)) : undefined
+  return size !== undefined ? new Artifact('protocol', filePath, uploadUrl, size, createProtocolUploadStrategy(protocolSnapshot)) : undefined
 }
 
 export const composeProtocolErrorReportFromOptions = async ({
-  protocolManager,
+  protocolSnapshot,
   protocolCaptureMeta,
   captureUploadUrl,
 }: {
-  protocolManager?: ProtocolManager
+  protocolSnapshot?: ProtocolSpecSnapshot
   protocolCaptureMeta: { url?: string, disabledMessage?: string }
   captureUploadUrl?: string
 }): Promise<ArtifactUploadResult> => {
   const url = captureUploadUrl || protocolCaptureMeta.url
-  const pathToFile = protocolManager?.getArchivePath()
+  const pathToFile = protocolSnapshot?.getArchivePath()
   const fileSize = pathToFile && existsSync(pathToFile) ? (await fs.stat(pathToFile))?.size : 0
 
-  const fatalError = protocolManager?.getFatalError()
+  const fatalError = protocolSnapshot?.getFatalError()
 
   debug('fatalError via composeProtocolErrorReport', fatalError)
 

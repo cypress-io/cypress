@@ -109,13 +109,6 @@ export type ProtocolManagerOptions = {
   mode?: 'record' | 'studio'
 }
 
-type UploadCaptureArtifactResult = {
-  success: boolean
-  fileSize: number | bigint
-  specAccess: ReturnType<AppCaptureProtocolInterface['getDbMetadata']>
-  afterSpecDurations?: AfterSpecDurations
-}
-
 export type AfterSpecDurations = {
   drainCDPEvents?: number
   drainAUTEvents?: number
@@ -132,8 +125,6 @@ export interface ProtocolManagerShape extends AppCaptureProtocolCommon {
   prepareAndSetupProtocol (script: string, options: ProtocolManagerOptions): Promise<void>
   beforeSpec (spec: FoundSpec & { instanceId: string }): void
   afterSpec (): Promise<{ durations: AfterSpecDurations } | undefined>
-  reportNonFatalErrors (clientMetadata: any): Promise<void>
-  uploadCaptureArtifact(artifact: CaptureArtifact): Promise<UploadCaptureArtifactResult | undefined>
   connectToBrowser (cdpClient: CDPClient): Promise<void>
   close (): void
   dbPath?: string

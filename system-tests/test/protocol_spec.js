@@ -6,6 +6,7 @@ const {
   createRoutes,
   setupStubbedServer,
   enableCaptureProtocol,
+  getLastSpecInstanceId,
 } = require('../lib/serverStub')
 
 // source: https://www.myintervals.com/blog/2009/05/20/iso-8601-date-validation-that-doesnt-suck/
@@ -51,11 +52,11 @@ describe('capture-protocol', () => {
           },
         },
       }).then(() => {
-        const protocolEvents = fs.readFileSync(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'), 'utf8')
+        const protocolEvents = fs.readFileSync(getFilePath(`${getLastSpecInstanceId()}.db`), 'utf8')
 
         systemTests.snapshot('e2e events', normalizeEvents(protocolEvents))
 
-        fs.removeSync(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'))
+        fs.removeSync(getFilePath(`${getLastSpecInstanceId()}.db`))
       })
     })
 
@@ -70,7 +71,7 @@ describe('capture-protocol', () => {
         configFile: 'cypress-with-file-preprocessor.config.ts',
       })
 
-      const protocolEvents = await fs.promises.readFile(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'), 'utf8')
+      const protocolEvents = await fs.promises.readFile(getFilePath(`${getLastSpecInstanceId()}.db`), 'utf8')
 
       expect(JSON.parse(protocolEvents).debugData.filePreprocessorHandlerText).to.equal('file=>{return file.filePath}')
     })
@@ -92,11 +93,11 @@ describe('capture-protocol', () => {
             },
           },
         }).then(() => {
-          const protocolEvents = fs.readFileSync(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'), 'utf8')
+          const protocolEvents = fs.readFileSync(getFilePath(`${getLastSpecInstanceId()}.db`), 'utf8')
 
           systemTests.snapshot(`component events - experimentalSingleTabRunMode: ${experimentalSingleTabRunMode}`, normalizeEvents(protocolEvents))
 
-          fs.removeSync(getFilePath('e9e81b5e-cc58-4026-b2ff-8ae3161435a6.db'))
+          fs.removeSync(getFilePath(`${getLastSpecInstanceId()}.db`))
         })
       })
     })

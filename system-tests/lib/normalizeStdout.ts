@@ -90,10 +90,6 @@ const replaceTime = (str: string, p1: string) => {
 
 const replaceScreenshotDims = (str: string, p1: string) => _.padStart('(YxX)', p1.length)
 
-const replaceUploadActivityIndicator = function (str: string, preamble: string, activity: string, ..._) {
-  return `${preamble}. . . . .`
-}
-
 // this captures an entire stack trace and replaces it with [stack trace lines]
 // so that the stdout can contain stack traces of different lengths
 export const replaceStackTraceLines = (str: string, browserName: 'electron' | 'firefox' | 'chrome' | 'webkit') => {
@@ -188,8 +184,6 @@ export const normalizeStdout = function (str: string, options: any = {}) {
   // 15 seconds -> XX seconds
   .replace(/((\d+ minutes?,\s+)?\d+ seconds? *)/g, replaceTime)
   .replace(/\r/g, '')
-  // normalizes upload indicator to a consistent number of dots
-  .replace(/(Uploading Cloud Artifacts: )([. ]*)/g, replaceUploadActivityIndicator)
   // fix "Require stacks" for CI
   .replace(/^(- )(\/.*\/packages\/server\/)(.*)$/gm, '$1$3')
   // Different browsers have different cross-origin error messages
