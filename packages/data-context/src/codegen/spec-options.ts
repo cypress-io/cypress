@@ -120,7 +120,8 @@ export class SpecOptions {
       parsedSpecPath = path.parse(await getDefaultSpecFileName({
         currentProject: this.options.currentProject,
         testingType: 'component',
-        fileExtensionToUse: this.parsedPath.ext as FileExtension,
+        // `Button.tsx` has the extension `.tsx`, while a FileExtension is `tsx`
+        fileExtensionToUse: this.parsedPath.ext.slice(1) as FileExtension,
         specPattern: this.options.specPattern,
         name: componentName,
         specs: this.options.specs }))
