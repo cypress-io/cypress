@@ -1,5 +1,5 @@
-import { NotifyCompletionStatuses } from '@packages/types/src/preferences'
-import type { NotifyWhenRunCompletes } from '@packages/types/src/preferences'
+import { NotifyCompletionStatuses } from '@packages/types'
+import type { NotifyWhenRunCompletes } from '@packages/types'
 import type { DataContext } from '..'
 import debugLib from 'debug'
 import assert from 'assert'
