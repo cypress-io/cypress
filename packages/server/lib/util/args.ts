@@ -143,15 +143,16 @@ const strToArray = (str: string): unknown => {
   return str.split(',')
 }
 
-// swap out comma's for bars
-const commasToPipes = (match: string): string => {
-  return match.split(',').join('|')
+// stands in for a comma inside {} or [], so that splitting the pairs leaves it alone.
+// A command line argument cannot contain a NUL character, so it never clashes with a value
+const commaPlaceholder = '\0'
+
+const hideCommas = (match: string): string => {
+  return match.split(',').join(commaPlaceholder)
 }
 
-// convert foo=bar|version=1.2.3 to
-// foo=bar,version=1.2.3
-const pipesToCommas = (str: string): string => {
-  return str.split('|').join(',')
+const restoreCommas = (str: string): string => {
+  return str.split(commaPlaceholder).join(',')
 }
 
 const tryJSONParse = (str: string): unknown => {
@@ -164,25 +165,17 @@ const tryJSONParse = (str: string): unknown => {
 }
 
 const JSONOrCoerce = (str: string): unknown => {
+  const value = restoreCommas(str)
+
   // valid JSON? horray
-  const parsed = tryJSONParse(str)
+  const parsed = tryJSONParse(value)
 
   if (parsed) {
     return parsed
   }
 
-  // convert bars back to commas
-  const withCommas = pipesToCommas(str)
-
-  // try to parse again?
-  const parsed2 = tryJSONParse(withCommas)
-
-  if (parsed2) {
-    return parsed2
-  }
-
   // nupe :-(
-  return coerce(withCommas)
+  return coerce(value)
 }
 
 const sanitizeAndConvertNestedArgs = (arg: unknown, argName: string): unknown => {
@@ -205,14 +198,12 @@ const sanitizeAndConvertNestedArgs = (arg: unknown, argName: string): unknown =>
 
     // invalid JSON, so assume mixed usage
     // first find foo={a:b,b:c} and bar=[1,2,3]
-    // syntax and turn those into
-    // foo: a:b|b:c
-    // bar: 1|2|3
+    // syntax and hide the commas inside them
 
     return _
     .chain(str)
-    .replace(nestedObjectsInCurlyBracesRe, commasToPipes)
-    .replace(nestedArraysInSquareBracketsRe, commasToPipes)
+    .replace(nestedObjectsInCurlyBracesRe, hideCommas)
+    .replace(nestedArraysInSquareBracketsRe, hideCommas)
     // split only on commas that start a new key=value pair
     .split(/,(?=[^,]*=)/)
     .map((pair): [string, unknown] => {
