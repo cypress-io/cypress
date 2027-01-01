@@ -72,6 +72,8 @@ export class NotificationActions {
     // No preference can name another status, such as `timedout`, so it never notifies
     if (isNotifyWhenRunCompletes(status)) {
       void this.sendRunCompletedNotification(newRun, status)
+    } else {
+      debug('no preference can name run status %s, skipping notification for run #%s', status, newRun.runNumber)
     }
   }
 

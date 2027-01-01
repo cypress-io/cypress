@@ -289,8 +289,12 @@ export class DataContext {
 
     const [type, val] = result.split(':')
 
-    if (type !== accepted || val === undefined) {
+    if (type !== accepted) {
       throw new Error(`Expecting node with type ${accepted} saw ${type}`)
+    }
+
+    if (val === undefined) {
+      throw new Error(`Expected a value in the ${accepted} id ${str}`)
     }
 
     return val

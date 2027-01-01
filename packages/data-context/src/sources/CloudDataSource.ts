@@ -33,6 +33,10 @@ export type CloudDataResponse<T = any> = ExecutionResult<T> & Partial<OperationR
 const debug = debugLib('cypress:data-context:sources:CloudDataSource')
 const cloudEnv = resolveCloudEnv()
 
+if (!isCloudEnv(cloudEnv)) {
+  debug('Unknown Cloud environment %s, so Cloud requests go to http://cloud.invalid', cloudEnv)
+}
+
 type StartsWith<T, Prefix extends string> = T extends `${Prefix}${infer _U}` ? T : never
 type CloudQueryField = StartsWith<keyof NexusGen['fieldTypes']['Query'], 'cloud'>
 

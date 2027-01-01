@@ -26,7 +26,6 @@ interface MaybeLoadRemoteFetchable extends CloudExecuteQuery {
 }
 
 interface OperationDefinition {
-  fieldType: NexusGenAbstractTypeMembers['RemoteFetchable']
   operation: string
   operationDoc: DocumentNode
   operationHash: string
@@ -43,6 +42,10 @@ export class RemoteRequestDataSource {
    * Map<HASH_OF_QUERY, [FRONTEND_QUERY, VARIABLE_NAMES[]]>
    */
   #operationRegistryPushToFrontend = new Map<string, [string, string[]]>()
+  /**
+   * The RemoteFetchable types that have resolved, by name, for reading the type back out of an id
+   */
+  #remoteFetchableTypes = new Map<string, NexusGenAbstractTypeMembers['RemoteFetchable']>()
 
   /**
    * Given a RemoteFetchable "id", we look up the operation & resolve and/or
@@ -52,12 +55,13 @@ export class RemoteRequestDataSource {
   loadRemoteFetchable (id: string, ctx: DataContext): RemoteFetchableShape | Promise<never> {
     const { name, operationHash, operationVariables } = this.unpackFetchableNodeId(id)
     const operationResult = this.#operationRegistry.get(operationHash)
+    const fieldType = this.#remoteFetchableTypes.get(name)
 
-    if (!operationResult || operationResult.fieldType !== name) {
+    if (!operationResult || !fieldType) {
       return Promise.reject(`Unable to execute RemoteFetchable for ${atob(id)}, are you sure you're using an ID that already came back from a resolved query?`)
     }
 
-    const { fieldType, operation, operationDoc, remoteQueryField } = operationResult
+    const { operation, operationDoc, remoteQueryField } = operationResult
 
     return this.#maybeResolveFetchable({
       ctx,
@@ -244,9 +248,11 @@ export class RemoteRequestDataSource {
   ) {
     let operationDef: OperationDefinition | null = null
 
+    this.#remoteFetchableTypes.set(fieldType, fieldType)
+
     return sources.map(async (source, i): Promise<NexusGenInterfaces['RemoteFetchable'] | null> => {
       if (!operationDef) {
-        operationDef = this.#makeRemoteOperation(fieldType, fieldConfig, ctx, info)
+        operationDef = this.#makeRemoteOperation(fieldConfig, ctx, info)
         if (!this.#operationRegistry.has(operationDef.operationHash)) {
           const FIELDS_TO_PUSH = ['id', 'status', 'error', 'data']
           const parentType = info.schema.getType(fieldType)
@@ -314,7 +320,7 @@ export class RemoteRequestDataSource {
     })
   }
 
-  #makeRemoteOperation (fieldType: NexusGenAbstractTypeMembers['RemoteFetchable'], fieldConfig: RemoteFieldDefinitionConfig<any, any, any>, ctx: DataContext, info: GraphQLResolveInfo): OperationDefinition {
+  #makeRemoteOperation (fieldConfig: RemoteFieldDefinitionConfig<any, any, any>, ctx: DataContext, info: GraphQLResolveInfo): OperationDefinition {
     const fieldNodes = this.#getDataFieldNodes(info)
     const referencedVariableValues = this.#getReferencedVariables(fieldNodes, info.operation.variableDefinitions ?? [])
 
@@ -367,7 +373,6 @@ export class RemoteRequestDataSource {
     const operationHash = this.#sha1(operation)
 
     return {
-      fieldType,
       operation,
       operationDoc,
       operationHash,
