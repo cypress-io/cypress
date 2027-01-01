@@ -179,6 +179,6 @@ export const cache = {
     return fileUtil.remove()
   },
 
-  // for testing purposes
+  // Lets specs read raw cache values directly
   __get: fileUtil.get.bind(fileUtil) as <T = Cache>(key?: string, defaultValue?: T) => Promise<T>,
 }
