@@ -546,22 +546,19 @@ describe('CyPromptLifecycleManager', () => {
 
       const onCallback = watcherOnStub.mock.calls[0][1]
 
-      let mockCyPromptManagerPromise: Promise<CyPromptManager | null>
       const updatedCyPromptManager = {} as unknown as CyPromptManager
+      const createCyPromptManagerStub = vi.fn(() => Promise.resolve({ cyPromptManager: updatedCyPromptManager }))
 
-      cyPromptLifecycleManager['createCyPromptManager'] = vi.fn(() => {
-        mockCyPromptManagerPromise = new Promise((resolve) => {
-          resolve(updatedCyPromptManager)
-        })
+      cyPromptLifecycleManager['createCyPromptManager'] = createCyPromptManagerStub
 
-        return mockCyPromptManagerPromise
-      })
+      await onCallback()
 
-      onCallback()
+      expect(createCyPromptManagerStub).toHaveBeenCalledOnce()
 
-      expect(mockCyPromptManagerPromise).toBeDefined()
-      expect(mockCyPromptManagerPromise).not.toBeNull()
-      expect(await mockCyPromptManagerPromise).toBe(updatedCyPromptManager)
+      const reloaded = await cyPromptLifecycleManager['cyPromptManagerPromise']
+
+      expect(reloaded?.cyPromptManager).toBe(updatedCyPromptManager)
+      expect(reloaded?.error).toBeUndefined()
     })
 
     it('throws an error when the cy-prompt server script is not found in the manifest', async () => {
