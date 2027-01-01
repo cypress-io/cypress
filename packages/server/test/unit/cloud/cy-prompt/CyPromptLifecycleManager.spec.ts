@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
+import { assert, describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest'
 import type { Mock } from 'vitest'
 import type { CyPromptManager } from '../../../../lib/cloud/cy-prompt/CyPromptManager'
 import type { CyPromptLifecycleManager } from '../../../../lib/cloud/cy-prompt/CyPromptLifecycleManager'
@@ -14,7 +14,8 @@ const stubs = vi.hoisted(() => {
     reportCyPromptError: undefined as unknown as Mock,
     readFile: undefined as unknown as Mock,
     watch: undefined as unknown as Mock,
-    mockCyPromptManager: undefined as unknown,
+    // Safe because beforeEach assigns the mock manager before the SUT constructs a CyPromptManager
+    mockCyPromptManager: undefined as unknown as CyPromptManager,
   }
 })
 
@@ -582,11 +583,11 @@ describe('CyPromptLifecycleManager', () => {
       // @ts-expect-error - accessing private property
       const cyPromptPromise = cyPromptLifecycleManager.cyPromptManagerPromise
 
-      expect(cyPromptPromise).not.toBeNull()
+      assert(cyPromptPromise)
 
       const { error } = await cyPromptPromise
 
-      expect(error.message).toBe('Expected hash for cy prompt server script not found in manifest')
+      expect(error?.message).toBe('Expected hash for cy prompt server script not found in manifest')
 
       expect(reportCyPromptErrorStub).toHaveBeenCalledWith({
         cloudApi: {
@@ -628,11 +629,11 @@ describe('CyPromptLifecycleManager', () => {
       // @ts-expect-error - accessing private property
       const cyPromptPromise = cyPromptLifecycleManager.cyPromptManagerPromise
 
-      expect(cyPromptPromise).not.toBeNull()
+      assert(cyPromptPromise)
 
       const { error } = await cyPromptPromise
 
-      expect(error.message).toBe('Invalid hash for cy prompt server script')
+      expect(error?.message).toBe('Invalid hash for cy prompt server script')
 
       expect(reportCyPromptErrorStub).toHaveBeenCalledWith({
         cloudApi: {
