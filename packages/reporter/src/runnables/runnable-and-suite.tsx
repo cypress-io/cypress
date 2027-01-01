@@ -12,7 +12,6 @@ import Collapsible from '../collapsible/collapsible'
 import type SuiteModel from './suite-model'
 import type TestModel from '../test/test-model'
 
-import type { WindiColor } from '@cypress-design/react-icon'
 import { IconChevronDownMedium, IconChevronRightMedium, IconObjectStackFailed, IconObjectStackPassed, IconObjectStackQueued, IconObjectStackRunning, IconObjectStackSkipped } from '@cypress-design/react-icon'
 import type { RunnableArray } from './runnables-store'
 import { CreateNewTestButton } from '../header/CreateNewTestButton'
@@ -30,8 +29,6 @@ interface SuiteProps {
 }
 
 const headerIconDefaultProps = {
-  fillColor: 'gray-900' as WindiColor,
-  strokeColor: 'gray-500' as WindiColor,
   className: 'header-icon',
 }
 
@@ -44,19 +41,19 @@ const SuiteHeaderIcon = ({ isOpen, state }: { isOpen: boolean, state: SuiteModel
 
   switch (state) {
     case 'active':
-      headerIcon = <IconObjectStackRunning {...headerIconDefaultProps} style={headerIconStyle} />
+      headerIcon = <IconObjectStackRunning {...headerIconDefaultProps} fillColor="gray-900" strokeColor="gray-500" style={headerIconStyle} />
       break
     case 'passed':
-      headerIcon = <IconObjectStackPassed {...headerIconDefaultProps} secondaryStrokeColor="jade-400" style={headerIconStyle} />
+      headerIcon = <IconObjectStackPassed {...headerIconDefaultProps} fillColor="gray-900" strokeColor="gray-500" secondaryStrokeColor="jade-400" style={headerIconStyle} />
       break
     case 'failed':
-      headerIcon = <IconObjectStackFailed {...headerIconDefaultProps} secondaryStrokeColor="red-400" style={headerIconStyle} />
+      headerIcon = <IconObjectStackFailed {...headerIconDefaultProps} fillColor="gray-900" strokeColor="gray-500" secondaryStrokeColor="red-400" style={headerIconStyle} />
       break
     case 'pending':
-      headerIcon = <IconObjectStackSkipped {...headerIconDefaultProps} style={headerIconStyle} />
+      headerIcon = <IconObjectStackSkipped {...headerIconDefaultProps} fillColor="gray-900" strokeColor="gray-500" style={headerIconStyle} />
       break
     case 'processing':
-      headerIcon = <IconObjectStackQueued {...headerIconDefaultProps} style={headerIconStyle} />
+      headerIcon = <IconObjectStackQueued {...headerIconDefaultProps} fillColor="gray-900" strokeColor="gray-500" style={headerIconStyle} />
       break
     default:
       headerIcon = <></>

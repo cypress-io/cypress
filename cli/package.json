@@ -35,7 +35,7 @@
     "arch": "^3.0.0",
     "blob-util": "^2.0.2",
     "bluebird": "^3.7.2",
-    "buffer": "^5.7.1",
+    "buffer": "^6.0.3",
     "cachedir": "^2.4.0",
     "chalk": "^4.1.0",
     "chrome-remote-interface": "0.33.3",
