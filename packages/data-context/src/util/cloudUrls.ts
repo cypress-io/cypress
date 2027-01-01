@@ -17,6 +17,6 @@ export function resolveCloudUrl (environment: CloudEnv, env: NodeJS.ProcessEnv =
   return resolveDevelopmentCloudWorkspaceUrl(CLOUD_URLS[environment], environment, env)
 }
 
-export function resolveCloudEnv (env: NodeJS.ProcessEnv = process.env): CloudEnv {
-  return (env.CYPRESS_INTERNAL_CLOUD_ENV ?? (env.CYPRESS_INTERNAL_ENV || 'development')) as CloudEnv
+export function resolveCloudEnv (env: NodeJS.ProcessEnv = process.env): string {
+  return env.CYPRESS_INTERNAL_CLOUD_ENV ?? (env.CYPRESS_INTERNAL_ENV || 'development')
 }
