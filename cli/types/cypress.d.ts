@@ -6732,7 +6732,11 @@ declare namespace Cypress {
     env: { [key: string]: any }
   }
 
-  interface Dimensions {
+  /**
+   * The size of a saved screenshot, in pixels.
+   * The `x` and `y` of a `clip` region are not part of it.
+   */
+  interface ScreenshotDimensions {
     width: number
     height: number
   }
@@ -6741,12 +6745,27 @@ declare namespace Cypress {
     size: number
     takenAt: string
     duration: number
-    dimensions: Dimensions
+    dimensions: ScreenshotDimensions
     multipart: boolean
-    pixelRatio: number
-    name: string
+    /**
+     * Absent from the screenshot Cypress takes automatically when a test fails
+     * during `cypress run`, unless `cy.screenshot()` already ran in that test
+     * or `hideRunnerUi` is set.
+     */
+    pixelRatio?: number
+    /**
+     * Present only when a file name is passed to `cy.screenshot()`.
+     */
+    name?: string
     specName: string
-    testFailure: boolean
+    /**
+     * Present only on the screenshot Cypress takes automatically when a test fails.
+     */
+    testFailure?: boolean
+    /**
+     * The test's attempt the screenshot was taken in: `0` for the first attempt, `1` for the first retry.
+     */
+    testAttemptIndex: number
     path: string
     scaled: boolean
     blackout: string[]
@@ -6755,7 +6774,7 @@ declare namespace Cypress {
   interface AfterScreenshotReturnObject {
     path?: string
     size?: number
-    dimensions?: Dimensions
+    dimensions?: ScreenshotDimensions
   }
 
   interface FileObject extends NodeEventEmitter {
@@ -6808,7 +6827,7 @@ declare namespace Cypress {
   interface PluginEvents {
     (action: 'after:browser:launch', fn: (browser: Browser, browserLaunchDetails: AfterBrowserLaunchDetails) => void | Promise<void>): void
     (action: 'after:run', fn: (results: CypressCommandLine.CypressRunResult | CypressCommandLine.CypressFailedRunResult) => void | Promise<void>): void
-    (action: 'after:screenshot', fn: (details: ScreenshotDetails) => void | AfterScreenshotReturnObject | Promise<AfterScreenshotReturnObject>): void
+    (action: 'after:screenshot', fn: (details: ScreenshotDetails) => void | AfterScreenshotReturnObject | Promise<void | AfterScreenshotReturnObject>): void
     (action: 'after:spec', fn: (spec: Spec, results: CypressCommandLine.RunResult) => void | Promise<void>): void
     (action: 'before:run', fn: (runDetails: BeforeRunDetails) => void | Promise<void>): void
     (action: 'before:spec', fn: (spec: Spec) => void | Promise<void>): void
