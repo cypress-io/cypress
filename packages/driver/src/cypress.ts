@@ -1,12 +1,12 @@
 import _ from 'lodash'
 import $ from 'jquery'
-import * as blobUtil from 'blob-util'
 import minimatch from 'minimatch'
 import Promise from 'bluebird'
 import sinon from 'sinon'
 import fakeTimers from '@sinonjs/fake-timers'
 import debugFn from 'debug'
 
+import * as blobUtil from './cypress/blob'
 import browserInfo from './cypress/browser'
 import $scriptUtils from './cypress/script_utils'
 import $sourceMapUtils from './cypress/source_map_utils'
