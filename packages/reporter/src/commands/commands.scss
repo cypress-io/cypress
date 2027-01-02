@@ -220,12 +220,6 @@
     min-width: fit-content;
   }
 
-  // a label shown alone, as cy.group() shows one, reads as a heading, not a command name
-  .command-method-label {
-    font-family: $font-system;
-    font-size: 13px;
-  }
-
   // Command State Styles
   .command-state-passed {
     border-left: 2px solid $reporter-section-background;
