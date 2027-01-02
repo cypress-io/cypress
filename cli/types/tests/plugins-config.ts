@@ -24,6 +24,24 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     details.config.browsers // $ExpectType Browser[]
   })
 
+  on('before:spec', (spec) => {
+    spec.relativeToCommonRoot // $ExpectType string | undefined
+    spec.specFileExtension // $ExpectType string | undefined
+  })
+
+  // `cypress open` with `experimentalInteractiveRunEvents` calls the handler without results
+  on('after:spec', (spec, results) => {
+    results // $ExpectType RunResult | undefined
+
+    if (!results) return
+
+    results.stats.failures // $ExpectType number
+  })
+
+  on('after:spec', (spec, results) => {
+    results.stats // $ExpectError
+  })
+
   on('before:browser:launch', (browser, options) => {
     browser.displayName // $ExpectType string
     options.extensions // $ExpectType string[]
