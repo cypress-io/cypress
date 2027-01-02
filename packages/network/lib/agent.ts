@@ -51,7 +51,7 @@ const mergeCAOptions = (options: https.RequestOptions, caOptions: CaOptions): ht
     }
   }
 
-  // First, normalize the options.ca option. It can be a string, a Buffer, an array of strings, or an array of Buffers
+  // options.ca can be a string, a Buffer, or an array of either
   const caArray = _.castArray(options.ca).map((caOption) => caOption.toString())
 
   return {
@@ -210,13 +210,11 @@ export class CombinedAgent {
   }
 
   // called by Node.js whenever a new request is made internally
-  // NOTE: this function has to be sync via callback because it is called by the Agent.addRequest method, which expect a sync function
   addRequest (req: http.ClientRequest, options: http.RequestOptions & Pick<AgentRequestOptions, 'host' | 'port'>) {
     _.merge(req, lenientOptions)
 
     const isHttps = isRequestHttps(options)
 
-    // Ensure that HTTPS requests are using 443
     if (isHttps && options.port === 80) {
       options.port = 443
     }
@@ -385,8 +383,7 @@ class HttpsAgent extends https.Agent {
       if (proxy) {
         options.proxy = <string>proxy
 
-        // If no callback is provided, we can't handle the async proxy connection
-        // Return the direct connection instead
+        // The proxied socket connects asynchronously, so without a callback fall back to a direct connection
         if (!cb) {
           return super.createConnection(options)
         }
@@ -484,7 +481,6 @@ class HttpsAgent extends https.Agent {
 // this functionality to actually reject in unauthorized situations.
 const agent = new CombinedAgent()
 
-// This agent always rejects unauthorized certificates.
 const strictAgent = new CombinedAgent({}, {
   rejectUnauthorized: true,
 })
