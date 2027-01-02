@@ -6788,7 +6788,7 @@ declare namespace Cypress {
     parallel?: boolean
     runUrl?: string
     specs?: Spec[]
-    specPattern?: string[]
+    specPattern?: string | string[]
     system: SystemDetails
     tag?: string
     autoCancelAfterFailures?: number | false

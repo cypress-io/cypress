@@ -22,6 +22,13 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     details.config.configFile // $ExpectType string
     details.config.testingType // $ExpectType TestingType
     details.config.browsers // $ExpectType Browser[]
+    details.specPattern // $ExpectType string | string[] | undefined
+
+    if (Array.isArray(details.specPattern)) {
+      details.specPattern.map((pattern) => pattern.length) // $ExpectType number[]
+    }
+
+    details.specPattern.map((pattern) => pattern) // $ExpectError
   })
 
   on('before:browser:launch', (browser, options) => {
