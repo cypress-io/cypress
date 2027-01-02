@@ -25,18 +25,8 @@ export class GlobalPubSub extends EventEmitter {
 
   emitThen (msg: 'test:cleanup'): Promise<void>
   async emitThen (msg: string, ...args: any[]): Promise<void> {
-    // @ts-expect-error - `_events` is EventEmitter's untyped internal listener map
-    const events = this._events
-    const handlers = events[msg] as (() => any) | Array<() => any>
-
-    if (!handlers) {
-      return Promise.resolve()
-    }
-
-    if (typeof handlers === 'function') {
-      return await handlers()
-    }
-
+    // rawListeners keeps the `once` wrappers, so calling them removes those listeners as emit does
+    const handlers = this.rawListeners(msg)
     const toAwait: Promise<any>[] = []
 
     for (const handler of handlers) {

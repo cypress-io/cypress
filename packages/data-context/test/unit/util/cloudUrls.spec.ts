@@ -1,3 +1,4 @@
+import assert from 'assert'
 import { afterEach, describe, expect, it } from 'vitest'
 import { isCloudEnv, resolveCloudEnv, resolveCloudUrl } from '../../../src/util/cloudUrls'
 
@@ -17,7 +18,10 @@ describe('resolveCloudUrl', () => {
       CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM: '4',
     }
 
-    expect(resolveCloudUrl(resolveCloudEnv(env), env)).toBe('http://localhost:43000')
+    const cloudEnv = resolveCloudEnv(env)
+
+    assert(isCloudEnv(cloudEnv))
+    expect(resolveCloudUrl(cloudEnv, env)).toBe('http://localhost:43000')
   })
 
   it('ignores the workspace when the cloud environment override selects staging', () => {
@@ -27,7 +31,10 @@ describe('resolveCloudUrl', () => {
       CYPRESS_INTERNAL_CLOUD_WORKSPACE_NUM: 'invalid',
     }
 
-    expect(resolveCloudUrl(resolveCloudEnv(env), env)).toBe('https://cloud-staging.cypress.io')
+    const cloudEnv = resolveCloudEnv(env)
+
+    assert(isCloudEnv(cloudEnv))
+    expect(resolveCloudUrl(cloudEnv, env)).toBe('https://cloud-staging.cypress.io')
   })
 
   it('does not apply the workspace to production', () => {

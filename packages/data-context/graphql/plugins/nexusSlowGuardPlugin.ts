@@ -11,7 +11,7 @@ export const nexusSlowGuardPlugin = plugin({
   fieldDefTypes: 'slowLogThreshold?: number | false',
   // When we create a field resolver, we can wrap it in a field
   onCreateFieldResolver (field) {
-    const threshold = (field.fieldConfig.extensions?.nexus?.config.slowLogThreshold ?? HANGING_RESOLVER_THRESHOLD) as number | false
+    const threshold: number | false = field.fieldConfig.extensions?.nexus?.config.slowLogThreshold ?? HANGING_RESOLVER_THRESHOLD
 
     return (root, args, ctx, info, next) => {
       // Don't worry about slowness in Mutations / Subscriptions, these aren't blocking the execution of initial load

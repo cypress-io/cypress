@@ -67,6 +67,12 @@ describe('CodegenActions', () => {
       expect(components[1].isDefault).toEqual(false)
     })
 
+    it('skips a destructured export, whose component name it cannot read', async () => {
+      const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter-destructured-export.tsx`, reactDocgen)
+
+      expect(components.map((component) => component.exportName)).toEqual(['Counter'])
+    })
+
     it('returns React components from a tsx file', async () => {
       const { components } = await actions.getReactComponentsFromFile(`${absolutePathPrefix}/counter.tsx`, reactDocgen)
 

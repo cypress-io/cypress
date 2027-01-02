@@ -90,6 +90,7 @@ export const Subscription = subscriptionType({
           }
         }
 
+        // activeBrowser is a FoundBrowser, which has no isHeaded or isHeadless
         const canAccessStudioAI = (studio.status === 'ENABLED' && ctx.coreData.activeBrowser && (await studio.canAccessStudioAI(ctx.coreData.activeBrowser as Cypress.Browser))) || false
 
         return {

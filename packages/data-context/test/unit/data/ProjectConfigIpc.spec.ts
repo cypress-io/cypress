@@ -3,6 +3,7 @@ import childProcess from 'child_process'
 import path from 'path'
 import { scaffoldMigrationProject as scaffoldProject } from '../helper'
 import { ProjectConfigIpc } from '../../../src/data/ProjectConfigIpc'
+import { telemetry } from '@packages/telemetry'
 
 vi.mock('child_process')
 
@@ -44,6 +45,70 @@ describe('ProjectConfigIpc', () => {
       const expectedId = projectConfigIpc._childProcess.pid
 
       expect(projectConfigIpc.childProcessPid).toEqual(expectedId)
+    })
+  })
+
+  describe('export:telemetry', () => {
+    let projectConfigIpc
+
+    beforeEach(async () => {
+      const projectPath = await scaffoldProject('e2e')
+
+      // @ts-expect-error - mock
+      childProcess.fork.mockImplementation(() => {
+        return {
+          on: vi.fn(),
+          once: vi.fn(),
+          emit: vi.fn(),
+          kill: vi.fn(),
+          removeAllListeners: vi.fn(),
+        }
+      })
+
+      projectConfigIpc = new ProjectConfigIpc(
+        undefined,
+        projectPath,
+        'cypress.config.js',
+        false,
+        (error) => {},
+        () => {},
+        () => {},
+      )
+    })
+
+    afterEach(() => {
+      projectConfigIpc.cleanupIpc()
+      vi.restoreAllMocks()
+      vi.clearAllMocks()
+    })
+
+    it('forwards spans from the child process to the Cloud exporter', () => {
+      const send = vi.fn()
+
+      vi.spyOn(telemetry, 'exporter').mockReturnValue({ send, attachProjectId: vi.fn() } as any)
+
+      projectConfigIpc.emit('export:telemetry', '{"resourceSpans":[]}')
+
+      expect(send).toHaveBeenCalledWith('{"resourceSpans":[]}', expect.any(Function), expect.any(Function))
+    })
+
+    it('does not throw when the Cloud exporter fails to send the spans', () => {
+      const send = vi.fn((payload, onSuccess, onError) => onError(new Error('connect ECONNREFUSED 127.0.0.1:4318')))
+
+      vi.spyOn(telemetry, 'exporter').mockReturnValue({ send, attachProjectId: vi.fn() } as any)
+
+      expect(() => projectConfigIpc.emit('export:telemetry', '{"resourceSpans":[]}')).not.toThrow()
+      expect(send).toHaveBeenCalled()
+    })
+
+    it('drops spans when the exporter is not the Cloud exporter', () => {
+      const send = vi.fn()
+
+      vi.spyOn(telemetry, 'exporter').mockReturnValue({ send } as any)
+
+      projectConfigIpc.emit('export:telemetry', '{"resourceSpans":[]}')
+
+      expect(send).not.toHaveBeenCalled()
     })
   })
 

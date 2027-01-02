@@ -128,6 +128,8 @@ export class ProjectLifecycleManager {
 
   get browsers () {
     if (this.loadedFullConfig) {
+      // The public config types its browsers as Cypress.Browser. A user's browser can still give a numeric
+      // majorVersion, which GraphQL's String field serializes. Nothing checks channel, so a JavaScript config can leave it out.
       return this.loadedFullConfig.browsers as FoundBrowser[]
     }
 

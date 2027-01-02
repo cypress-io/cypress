@@ -141,13 +141,10 @@ async function allFilesInDir (parent: string): Promise<string[]> {
 }
 
 function frontMatter (content: string, args: { [key: string]: any }) {
-  const { attributes, body } = fm(content, { allowUnsafe: true }) as {
-    attributes: { [key: string]: string }
-    body: string
-  }
-  const renderedAttributes = Object.entries(attributes).reduce(
+  const { attributes, body } = fm<{ [key: string]: string }>(content, { allowUnsafe: true })
+  const renderedAttributes = Object.entries(attributes).reduce<{ [key: string]: string }>(
     (acc, [key, val]) => ({ ...acc, [key]: ejs.render(val, args) }),
-    {} as { [key: string]: string },
+    {},
   )
 
   return { body, renderedAttributes }

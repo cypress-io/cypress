@@ -12,7 +12,6 @@ import { getTsconfig } from 'get-tsconfig'
 import { autoBindDebug, hasTypeScriptInstalled, shouldLoadConfigAsEsm, toPosix } from '../util'
 import _ from 'lodash'
 import os from 'os'
-import type { OTLPTraceExporterCloud } from '@packages/telemetry'
 import { telemetry, encodeTelemetryContext } from '@packages/telemetry'
 import { TagStream } from '@packages/stderr-filtering'
 
@@ -121,10 +120,14 @@ export class ProjectConfigIpc extends EventEmitter {
 
     // This forwards telemetry requests from the child process to the server
     this.on('export:telemetry', (data) => {
-      // Not too worried about tracking successes
-      (telemetry.exporter() as OTLPTraceExporterCloud)?.send(data, () => {}, (err) => {
-        debug('error exporting telemetry data from child process %s', err)
-      })
+      const exporter = telemetry.exporter()
+
+      // Only the Cloud exporter accepts an already-serialized request. Not too worried about tracking successes
+      if (exporter && 'attachProjectId' in exporter) {
+        exporter.send(data, () => {}, (err) => {
+          debug('error exporting telemetry data from child process %s', err)
+        })
+      }
     })
 
     return autoBindDebug(this)
@@ -267,21 +270,19 @@ export class ProjectConfigIpc extends EventEmitter {
     const overrides = config[testingType] ?? {}
     const mergedConfig = { ...config, ...overrides }
 
-    // alphabetize config by keys
-    const orderedConfig = {} as Cypress.PluginConfigOptions
+    // Alphabetizes the config by key: Object.assign keeps the key order of its target
+    const orderedConfig = Object.assign(Object.fromEntries(Object.keys(mergedConfig).sort().map((key): [string, unknown] => [key, undefined])), mergedConfig)
 
-    Object.keys(mergedConfig).sort().forEach((key) => {
-      // Safe because `key` comes from `Object.keys(mergedConfig)`
-      Reflect.set(orderedConfig, key, mergedConfig[key as keyof typeof mergedConfig])
-    })
-
-    this.send('setupTestingType', testingType, {
+    // The testing-type overrides are typed as optional, so their keys can be undefined where PluginConfigOptions requires a value
+    const setupOptions = {
       ...orderedConfig,
       projectRoot: this.projectRoot,
       configFile: this.configFilePath,
       version: pkg.version,
       testingType,
-    })
+    } as Cypress.PluginConfigOptions
+
+    this.send('setupTestingType', testingType, setupOptions)
 
     return promise
   }
