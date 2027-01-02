@@ -51,7 +51,7 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     details.dimensions // $ExpectType ScreenshotDimensions
     details.multipart // $ExpectType boolean
     details.pixelRatio // $ExpectType number | undefined
-    details.name // $ExpectType string | undefined
+    details.name // $ExpectType string | null | undefined
     details.specName // $ExpectType string
     details.testFailure // $ExpectType boolean | undefined
     details.testAttemptIndex // $ExpectType number

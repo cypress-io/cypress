@@ -6754,9 +6754,11 @@ declare namespace Cypress {
      */
     pixelRatio?: number
     /**
-     * Present only when a file name is passed to `cy.screenshot()`.
+     * The file name passed to `cy.screenshot()`. `null` when `cy.screenshot()`
+     * gets only options, and absent when it gets no arguments or Cypress takes
+     * the screenshot automatically.
      */
-    name?: string
+    name?: string | null
     specName: string
     /**
      * `true` on the screenshot Cypress takes automatically when a test fails,
