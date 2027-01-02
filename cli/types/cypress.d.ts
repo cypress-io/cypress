@@ -6733,8 +6733,8 @@ declare namespace Cypress {
   }
 
   /**
-   * The size of a saved screenshot, in pixels.
-   * The `x` and `y` of a `clip` region are not part of it.
+   * The width and height of a saved screenshot's image, in pixels. Unlike
+   * `Dimensions`, which describes a `clip` region, it has no `x` or `y`.
    */
   interface ScreenshotDimensions {
     width: number
@@ -6759,11 +6759,12 @@ declare namespace Cypress {
     name?: string
     specName: string
     /**
-     * Present only on the screenshot Cypress takes automatically when a test fails.
+     * `true` on the screenshot Cypress takes automatically when a test fails,
+     * and absent on every other screenshot.
      */
     testFailure?: boolean
     /**
-     * The test's attempt the screenshot was taken in: `0` for the first attempt, `1` for the first retry.
+     * Which attempt of the test took the screenshot: `0` for the first attempt, `1` for the first retry.
      */
     testAttemptIndex: number
     path: string

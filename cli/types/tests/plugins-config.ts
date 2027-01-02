@@ -123,7 +123,7 @@ const pluginConfig4: Cypress.PluginConfig = (on, config) => {
   })
 }
 
-// handles only some screenshots
+// allows a handler to resolve to nothing, but not to return a non-object
 const pluginConfigAfterScreenshot: Cypress.PluginConfig = (on, config) => {
   on('after:screenshot', async (details) => {
     if (!details.testFailure) {
@@ -141,7 +141,7 @@ const pluginConfigAfterScreenshot: Cypress.PluginConfig = (on, config) => {
   on('after:screenshot', async () => 'renamed-screenshot.png') // $ExpectError
 }
 
-// clip takes a region, not only a size
+// clip requires x and y, the shape Cypress.Dimensions describes
 cy.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 720 } })
 cy.screenshot({ clip: { width: 1280, height: 720 } }) // $ExpectError
 
