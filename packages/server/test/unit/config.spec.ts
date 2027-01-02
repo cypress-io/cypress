@@ -135,7 +135,7 @@ describe('lib/config', () => {
 
     describe('validation', () => {
       const expectValidationPasses = () => {
-        return ctx.lifecycleManager.getFullInitialConfig() // shouldn't throw
+        return ctx.lifecycleManager.getFullInitialConfig()
       }
 
       const expectValidationFails = (errorMessage = 'validation error') => {
