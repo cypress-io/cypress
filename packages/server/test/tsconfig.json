@@ -7,7 +7,6 @@
     // TODO: fix the type errors in these files, removing each one from this
     // list once it passes. Every file not listed here is type-checked.
     "unit/controllers/runner.spec.ts",
-    "unit/environment.spec.ts",
     "unit/experiments.spec.ts",
     "unit/file_server.spec.ts",
     "unit/files.spec.ts",
