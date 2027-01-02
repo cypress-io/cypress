@@ -6,7 +6,10 @@ import $stackUtils from './stack_utils'
 import type { $Cy } from './cy'
 import type { QueryFunction } from './state'
 
-const PLACEHOLDER_COMMANDS = ['mount', 'hover']
+// Built-in commands that users may replace with Cypress.Commands.add() without an
+// error. `group` is here because users defined their own cy.group() before it was
+// built in, and their support files would otherwise throw on upgrade.
+const PLACEHOLDER_COMMANDS = ['mount', 'hover', 'group']
 
 const builtInCommands = [
   // `default` is necessary if a file uses `export default` syntax.
@@ -117,8 +120,6 @@ export default {
           internalError('miscellaneous.reserved_command', { name })
         }
 
-        // .hover & .mount are special case commands. allow as builtins so users
-        // may add them without throwing an error
         if (addingBuiltIns && !PLACEHOLDER_COMMANDS.includes(name)) {
           builtInCommandNames[name] = true
         }

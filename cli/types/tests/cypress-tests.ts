@@ -734,6 +734,16 @@ cy.get('body').within(() => {
   cy.group(42, () => {}) // $ExpectError
   cy.group('Sign in') // $ExpectError
   cy.group('Sign in', { collapsed: 'yes' }, () => {}) // $ExpectError
+
+  Cypress.Commands.add('group', (label: string, fn: () => void) => {
+    Cypress.log({ name: 'section', message: label })
+    fn()
+  })
+
+  Cypress.Commands.add('group', { prevSubject: false }, (label, fn) => {
+    label // $ExpectType string
+    fn()
+  })
 }
 
 cy

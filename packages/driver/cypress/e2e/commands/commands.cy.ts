@@ -162,6 +162,32 @@ describe('src/cy/commands/commands', () => {
       })
     })
 
+    // https://github.com/cypress-io/cypress/issues/1260
+    it('lets a user-defined group command replace the built-in one', () => {
+      const labels: string[] = []
+      const logNames: string[] = []
+
+      cy.on('log:added', (attrs) => {
+        logNames.push(attrs.name)
+      })
+
+      Cypress.Commands.add('group', (label: string, fn: () => void) => {
+        labels.push(label)
+        Cypress.log({ name: 'section', message: label })
+        fn()
+      })
+
+      cy.group('Fill in shipping address', () => {
+        cy.wrap('Priya Natarajan')
+      })
+
+      cy.then(() => {
+        expect(labels).to.deep.eq(['Fill in shipping address'])
+        expect(logNames).to.include('section')
+        expect(logNames).not.to.include('group')
+      })
+    })
+
     it('throws when attempting to add a command with the same name as an internal function', (done) => {
       cy.on('fail', (err) => {
         expect(err.message).to.eq('`Cypress.Commands.add()` cannot create a new command named `addCommand` because that name is reserved internally by Cypress.')
