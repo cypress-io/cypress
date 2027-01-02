@@ -9,7 +9,7 @@ import {
   SERIALIZABLE_REQ_PROPS,
 } from '../types'
 
-import { parseJsonBody, stringifyJsonBody } from './utils'
+import { lowercaseHttpHeaderKeys, parseJsonBody, stringifyJsonBody } from './utils'
 import {
   validateStaticResponse,
   parseStaticResponseShorthand,
@@ -49,6 +49,8 @@ export const onBeforeRequest: HandlerFn<CyHttpMessages.IncomingRequest> = (Cypre
   const { data: req, requestId, subscription } = frame
   const { routeId } = subscription
   const route = getRoute(routeId)
+
+  req.headers = lowercaseHttpHeaderKeys(req.headers)
 
   const bodyParsed = parseJsonBody(req)
 
@@ -282,6 +284,7 @@ export const onBeforeRequest: HandlerFn<CyHttpMessages.IncomingRequest> = (Cypre
 
   function updateRequest (req) {
     if (request) {
+      req.headers = lowercaseHttpHeaderKeys(req.headers)
       request.request = _.cloneDeep(req)
 
       request.state = 'Intercepted'
@@ -301,6 +304,7 @@ export const onBeforeRequest: HandlerFn<CyHttpMessages.IncomingRequest> = (Cypre
 
     // copy changeable attributes of userReq to req
     _.merge(req, _.pick(userReq, SERIALIZABLE_REQ_PROPS))
+    req.headers = lowercaseHttpHeaderKeys(req.headers)
 
     updateRequest(req)
 
