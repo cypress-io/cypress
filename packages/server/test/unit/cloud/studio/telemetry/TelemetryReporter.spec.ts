@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Mock } from 'vitest'
+import type { CloudDataSource } from '@packages/data-context/src/sources/CloudDataSource'
 import {
   MEASURE_NAMES,
   TELEMETRY_GROUP_NAMES,
@@ -60,18 +61,10 @@ describe('TelemetryReporter', () => {
   let mockPost: Mock
   let telemetryManager: any
 
-  const mockOptions = {
-    studioHash: 'test-hash',
+  const mockOptions: Parameters<TelemetryReporterModule['initializeTelemetryReporter']>[0] = {
     projectSlug: 'test-project',
-    cloudApi: {
-      CloudRequest: {
-        post: mockPost,
-      },
-      cloudUrl: 'https://cloud.cypress.io',
-      cloudHeaders: {
-        'x-cypress-version': 'test-version',
-      },
-    },
+    // Safe because getCloudMetadata is mocked, so the reporter never reads the data source
+    cloudDataSource: {} as CloudDataSource,
   }
 
   beforeEach(async () => {
@@ -121,7 +114,7 @@ describe('TelemetryReporter', () => {
     })
 
     it('returns the same instance on multiple calls', async () => {
-      initializeTelemetryReporter(mockOptions as any)
+      initializeTelemetryReporter(mockOptions)
       const instance1 = TelemetryReporter.getInstance()
       const instance2 = TelemetryReporter.getInstance()
 
@@ -131,7 +124,7 @@ describe('TelemetryReporter', () => {
 
   describe('reportTelemetry', () => {
     beforeEach(() => {
-      initializeTelemetryReporter(mockOptions as any)
+      initializeTelemetryReporter(mockOptions)
     })
 
     it('sends telemetry to cloud with correct payload', async () => {
@@ -197,7 +190,7 @@ describe('TelemetryReporter', () => {
 
   describe('reportTelemetry function', () => {
     beforeEach(() => {
-      initializeTelemetryReporter(mockOptions as any)
+      initializeTelemetryReporter(mockOptions)
     })
 
     it('uses the singleton instance', async () => {
