@@ -54,5 +54,23 @@ describe('RemoteRequestDataSource', () => {
         operationVariables: { a: 1, b: '2' },
       })
     })
+
+    it('throws for an id without its operation hash and variables', () => {
+      const id = Buffer.from('RemoteFetchableCloudProjectSpecResult').toString('base64')
+
+      expect(() => remoteRequestSource.unpackFetchableNodeId(id)).toThrow('Expected a RemoteFetchable id, saw RemoteFetchableCloudProjectSpecResult')
+    })
+  })
+
+  describe('loadRemoteFetchable', () => {
+    it('rejects an id that no resolved query returned', async () => {
+      const id = remoteRequestSource.makeRefetchableId(
+        'RemoteFetchableCloudProjectSpecResult',
+        crypto.createHash('sha1').update('query ...').digest('hex'),
+        { b: '2', a: 1 },
+      )
+
+      await expect(remoteRequestSource.loadRemoteFetchable(id, ctx)).rejects.toContain('Unable to execute RemoteFetchable')
+    })
   })
 })

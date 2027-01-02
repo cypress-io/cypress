@@ -42,6 +42,14 @@ export class RemoteRequestDataSource {
    * Map<HASH_OF_QUERY, [FRONTEND_QUERY, VARIABLE_NAMES[]]>
    */
   #operationRegistryPushToFrontend = new Map<string, [string, string[]]>()
+  /**
+   * The RemoteFetchable types that have resolved, for reading the type back out of an id
+   */
+  #resolvedFetchableTypes = new Set<string>()
+
+  #isResolvedFetchableType (name: string): name is NexusGenAbstractTypeMembers['RemoteFetchable'] {
+    return this.#resolvedFetchableTypes.has(name)
+  }
 
   /**
    * Given a RemoteFetchable "id", we look up the operation & resolve and/or
@@ -52,7 +60,7 @@ export class RemoteRequestDataSource {
     const { name, operationHash, operationVariables } = this.unpackFetchableNodeId(id)
     const operationResult = this.#operationRegistry.get(operationHash)
 
-    if (!operationResult) {
+    if (!operationResult || !this.#isResolvedFetchableType(name)) {
       return Promise.reject(`Unable to execute RemoteFetchable for ${atob(id)}, are you sure you're using an ID that already came back from a resolved query?`)
     }
 
@@ -60,7 +68,7 @@ export class RemoteRequestDataSource {
 
     return this.#maybeResolveFetchable({
       ctx,
-      __typename: name as NexusGenAbstractTypeMembers['RemoteFetchable'],
+      __typename: name,
       id,
       operation,
       operationDoc,
@@ -206,7 +214,12 @@ export class RemoteRequestDataSource {
 
   unpackFetchableNodeId (id: string) {
     const bufferString = this.#atob(id)
-    const [name, operationHash, encodedArgs] = bufferString.split(':') as [string, string, string]
+    const [name, operationHash, encodedArgs] = bufferString.split(':')
+
+    if (name === undefined || operationHash === undefined || encodedArgs === undefined) {
+      throw new Error(`Expected a RemoteFetchable id, saw ${bufferString}`)
+    }
+
     const operationVariables = JSON.parse(this.#atob(encodedArgs))
 
     return {
@@ -229,15 +242,16 @@ export class RemoteRequestDataSource {
   }
 
   batchResolveRemoteFields (
+    fieldType: NexusGenAbstractTypeMembers['RemoteFetchable'],
     fieldConfig: RemoteFieldDefinitionConfig<any, any, any>,
     sources: readonly any[],
     args: any,
     ctx: DataContext,
     info: GraphQLResolveInfo,
   ) {
-    const fieldType = `RemoteFetchable${fieldConfig.type}` as NexusGenAbstractTypeMembers['RemoteFetchable']
-
     let operationDef: OperationDefinition | null = null
+
+    this.#resolvedFetchableTypes.add(fieldType)
 
     return sources.map(async (source, i): Promise<NexusGenInterfaces['RemoteFetchable'] | null> => {
       if (!operationDef) {

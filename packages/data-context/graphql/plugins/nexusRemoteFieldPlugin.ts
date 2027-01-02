@@ -129,7 +129,7 @@ export const remoteFieldPlugin = plugin({
           },
           // Wrap with a batch resolver, so we aren't doing the same info parsing for each row
           resolve: createBatchResolver((sources, args, ctx, info) => {
-            return ctx.remoteRequest.batchResolveRemoteFields(fieldConfig, sources, args, ctx, info)
+            return ctx.remoteRequest.batchResolveRemoteFields(fieldType, fieldConfig, sources, args, ctx, info)
           }),
         })
       },

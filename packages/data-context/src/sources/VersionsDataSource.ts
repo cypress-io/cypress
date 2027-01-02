@@ -20,6 +20,16 @@ interface VersionData {
   latest: Version
 }
 
+function isNpmReleaseDates (value: unknown): value is { time: Record<string, string> } {
+  return typeof value === 'object' && value !== null && 'time' in value
+    && typeof value.time === 'object' && value.time !== null
+    && Object.values(value.time).every((date) => typeof date === 'string')
+}
+
+function isVersionManifest (value: unknown): value is { version: string } {
+  return typeof value === 'object' && value !== null && 'version' in value && typeof value.version === 'string'
+}
+
 export class VersionsDataSource {
   private _initialLaunch: boolean
   private _currentTestingType: TestingType | null
@@ -110,11 +120,15 @@ export class VersionsDataSource {
 
     try {
       response = await this.ctx.util.fetch(NPM_CYPRESS_REGISTRY_URL)
-      const responseJson = await response.json() as { time: Record<string, string> }
+      const responseJson: unknown = await response.json()
+
+      if (!isNpmReleaseDates(responseJson)) {
+        throw new Error('Expected npm to list the release dates under `time`')
+      }
 
       debug('NPM release dates received %o', { modified: responseJson.time.modified })
 
-      return responseJson.time ?? now
+      return responseJson.time
     } catch (e) {
       // ignore any error from this fetch, they are gracefully handled
       // by showing the current version only
@@ -222,11 +236,11 @@ export class VersionsDataSource {
 
       debug('retrieving latest version information with headers: %o', manifestHeaders)
 
-      const manifest = await manifestResponse.json() as { version: string }
+      const manifest: unknown = await manifestResponse.json()
 
       debug('latest version information: %o', manifest)
 
-      return manifest.version ?? pkg.version
+      return isVersionManifest(manifest) ? manifest.version : pkg.version
     } catch (e) {
       // ignore any error from this fetch, they are gracefully handled
       // by showing the current version only
