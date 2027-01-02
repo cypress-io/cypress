@@ -132,7 +132,7 @@ describe('TelemetryReporter', () => {
         TELEMETRY_GROUP_NAMES.INITIALIZE_STUDIO,
       )
 
-      // Await the post promise to resolve
+      // reportTelemetry doesn't return its request, so wait for it to settle
       await new Promise((resolve) => setTimeout(resolve, 5))
 
       expect(mockPost.mock.calls).toStrictEqual([[
@@ -164,10 +164,9 @@ describe('TelemetryReporter', () => {
         TELEMETRY_GROUP_NAMES.INITIALIZE_STUDIO,
       )
 
-      // Wait for the promise to resolve
       await new Promise((resolve) => setTimeout(resolve, 5))
 
-      // Verify the error was handled gracefully (no uncaught exceptions)
+      // An unhandled rejection would fail this test, so passing shows the error was caught
       expect(mockPost).toHaveBeenCalled()
     })
 
@@ -180,10 +179,9 @@ describe('TelemetryReporter', () => {
         TELEMETRY_GROUP_NAMES.INITIALIZE_STUDIO,
       )
 
-      // Wait for the promise to resolve
       await new Promise(setImmediate)
 
-      // Verify the error was handled gracefully (no uncaught exceptions)
+      // An unhandled rejection would fail this test, so passing shows the error was caught
       expect(mockPost).not.toHaveBeenCalled()
     })
   })
