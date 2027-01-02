@@ -101,6 +101,7 @@ describe('commands', () => {
       mountGroup('')
 
       cy.get('.command-method').should('have.text', 'Fill in shipping address')
+      cy.get('.command-method').should('have.class', 'command-method-label')
       cy.get('.command-message').should('not.exist')
     })
 
@@ -108,6 +109,7 @@ describe('commands', () => {
       mountGroup('step')
 
       cy.get('.command-method').should('have.text', 'step')
+      cy.get('.command-method').should('not.have.class', 'command-method-label')
       cy.get('.command-message').should('have.text', 'Fill in shipping address')
     })
 

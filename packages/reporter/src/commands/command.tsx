@@ -352,7 +352,7 @@ interface CommandProps {
 
 const CommandDetails: React.FC<CommandDetailsProps> = observer(({ model, groupId, aliasesWithDuplicates }) => (
   <span className={cs('command-info')}>
-    <span className={cs('command-method', { 'command-method-child': !model.hasChildren })}>
+    <span className={cs('command-method', { 'command-method-child': !model.hasChildren, 'command-method-label': showsMessageAsName(model) })}>
       <span>
         {methodLabel(model)}
       </span>
