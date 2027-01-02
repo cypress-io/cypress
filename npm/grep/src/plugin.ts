@@ -6,6 +6,33 @@ import { version } from '../package.json'
 import { parseGrep, shouldTestRun } from './utils'
 const debug = debugModule('@cypress/grep')
 
+// The parts of a find-test-names `structure` node that tag matching reads
+interface TestTreeNode {
+  type: 'suite' | 'test'
+  tags?: string[]
+  tests?: TestTreeNode[]
+  suites?: TestTreeNode[]
+}
+
+/**
+ * Whether any test matches once it carries the tags of every suite above it,
+ * as register.ts tags tests at run time. Walks the tree rather than using
+ * find-test-names' `findEffectiveTestTags`, which keys tests by full title
+ * (merging tests that share one) and counts `requiredTags`, which
+ * @cypress/grep doesn't support.
+ */
+function anyTestMatchesTags (nodes: TestTreeNode[], inheritedTags: string[], matches: (tags: string[]) => boolean): boolean {
+  return nodes.some((node) => {
+    const tags = inheritedTags.concat(node.tags || [])
+
+    if (node.type === 'test') {
+      return matches(tags)
+    }
+
+    return anyTestMatchesTags([...(node.tests || []), ...(node.suites || [])], tags, matches)
+  })
+}
+
 interface CypressConfigOptions {
   expose?: Record<string, any>
   specPattern?: string | string[]
@@ -122,16 +149,12 @@ export function plugin (config: CypressConfigOptions): CypressConfigOptions {
         const text = readFileSync(specFile, { encoding: 'utf8' })
 
         try {
-          const testInfo = getTestNames(text)
+          const { structure } = getTestNames(text, true)
 
           debug('spec file %s', specFile)
-          debug('test info: %o', testInfo.tests)
+          debug('test structure: %o', structure)
 
-          return testInfo.tests.some((info) => {
-            const shouldRun = shouldTestRun(parsedGrep, null, info.tags)
-
-            return shouldRun
-          })
+          return anyTestMatchesTags(structure, [], (tags) => shouldTestRun(parsedGrep, null, tags))
         } catch (err) {
           console.error('Could not determine test names in file: %s', specFile)
           console.error('Will run it to let the grep filter the tests')
