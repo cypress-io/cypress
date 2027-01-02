@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
+import { assert, describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest'
 import Debug from 'debug'
 import path from 'path'
 import os from 'os'
@@ -168,7 +168,7 @@ describe('lib/cloud/protocol', () => {
 
     let capturedWrappedClient: any
 
-    vi.spyOn(protocolManager as any, 'invokeAsync').mockImplementation(async (_method: string, _opts: any, cdpClient: any) => {
+    vi.spyOn(protocolManager as any, 'invokeAsync').mockImplementation(async (_method, _opts, cdpClient) => {
       capturedWrappedClient = cdpClient
     })
 
@@ -259,7 +259,7 @@ describe('lib/cloud/protocol', () => {
   })
 
   it('should be able to initialize a new test', async () => {
-    vi.spyOn(protocol, 'beforeTest').mockImplementation(() => {})
+    vi.spyOn(protocol, 'beforeTest').mockResolvedValue(undefined)
 
     await protocolManager.beforeTest({
       id: 'id',
@@ -274,7 +274,7 @@ describe('lib/cloud/protocol', () => {
 
   describe('.afterSpec', () => {
     it('invokes the protocol manager afterSpec fn', async () => {
-      vi.spyOn(protocol, 'afterSpec').mockImplementation(() => {})
+      vi.spyOn(protocol, 'afterSpec').mockResolvedValue(undefined)
 
       await protocolManager.afterSpec()
 
@@ -283,7 +283,7 @@ describe('lib/cloud/protocol', () => {
   })
 
   it('should be able to handle pre-after test', async () => {
-    vi.spyOn(protocol, 'preAfterTest').mockImplementation(() => {})
+    vi.spyOn(protocol, 'preAfterTest').mockResolvedValue(undefined)
 
     await protocolManager.preAfterTest({ id: 'id', title: 'test' }, { nextTestHasTestIsolationOn: true })
 
@@ -291,7 +291,7 @@ describe('lib/cloud/protocol', () => {
   })
 
   it('should be able to clean up after a test', async () => {
-    vi.spyOn(protocol, 'afterTest').mockImplementation(() => {})
+    vi.spyOn(protocol, 'afterTest').mockResolvedValue(undefined)
 
     await protocolManager.afterTest({
       id: 'id',
@@ -479,6 +479,7 @@ describe('lib/cloud/protocol', () => {
     it('forwards no arguments when the caller supplies none', () => {
       const cleanup = vi.spyOn(protocol, 'cleanup').mockImplementation(() => {})
 
+      assert(protocolManager instanceof ProtocolManager)
       protocolManager.cleanup()
 
       expect(cleanup.mock.contexts).toContain(protocol)
@@ -625,9 +626,9 @@ describe('lib/cloud/protocol', () => {
               ...expectedAfterSpecDurations.durations,
             })
 
-            // @ts-expect-error - specAccess is optional on the result
+            // @ts-expect-error - specAccess can be undefined on the result
             expect(res?.specAccess.offset).toBe(offset)
-            // @ts-expect-error - specAccess is optional on the result
+            // @ts-expect-error - specAccess can be undefined on the result
             expect(res?.specAccess.size).toBe(size)
 
             expect(fs.unlink).toHaveBeenCalled()

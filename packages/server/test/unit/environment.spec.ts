@@ -5,6 +5,8 @@ import { fs } from '../../lib/util/fs'
 import { calculateCypressInternalEnv, configureLongStackTraces } from '../../lib/environment'
 
 const env = process.env['CYPRESS_INTERNAL_ENV']
+// The binary build adds `env` to the package.json it ships, so the repo's own has none
+const pkgWithEnv: typeof pkg & { env?: string } = pkg
 
 describe('lib/environment', () => {
   describe('calculateCypressInternalEnv', () => {
@@ -13,7 +15,7 @@ describe('lib/environment', () => {
     })
 
     afterEach(() => {
-      delete pkg.env
+      delete pkgWithEnv.env
       delete process.env['CYPRESS_INTERNAL_ENV']
       vi.restoreAllMocks()
     })
@@ -50,7 +52,7 @@ describe('lib/environment', () => {
 
     describe('uses package.json env', () => {
       it('is production', () => {
-        pkg.env = 'production'
+        pkgWithEnv.env = 'production'
 
         const calculatedEnv = calculateCypressInternalEnv()
 
@@ -58,7 +60,7 @@ describe('lib/environment', () => {
       })
 
       it('is staging', () => {
-        pkg.env = 'staging'
+        pkgWithEnv.env = 'staging'
 
         const calculatedEnv = calculateCypressInternalEnv()
 
@@ -66,7 +68,7 @@ describe('lib/environment', () => {
       })
 
       it('is test', () => {
-        pkg.env = 'test'
+        pkgWithEnv.env = 'test'
 
         const calculatedEnv = calculateCypressInternalEnv()
 

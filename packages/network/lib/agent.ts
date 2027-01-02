@@ -51,7 +51,7 @@ const mergeCAOptions = (options: https.RequestOptions, caOptions: CaOptions): ht
     }
   }
 
-  // First, normalize the options.ca option. It can be a string, a Buffer, an array of strings, or an array of Buffers
+  // options.ca can be a string, a Buffer, or an array of either
   const caArray = _.castArray(options.ca).map((caOption) => caOption.toString())
 
   return {
@@ -65,9 +65,18 @@ type WithProxyOpts<RequestOptions> = RequestOptions & {
   shouldRetry?: boolean
 }
 
-type RequestOptionsWithProxy = WithProxyOpts<http.RequestOptions>
+// Node's ClientRequest sets host and port before it calls Agent#addRequest, and
+// CombinedAgent#addRequest sets href before it hands a request to HttpAgent or HttpsAgent
+type AgentRequestOptions = http.RequestOptions & {
+  host: string
+  port: number
+  href: string
+}
+
+type RequestOptionsWithProxy = WithProxyOpts<AgentRequestOptions>
 
 type HttpsRequestOptions = https.RequestOptions & {
+  href: string
   minVersion?: 'TLSv1'
   ALPNProtocols?: string[]
 }
@@ -152,7 +161,7 @@ export const regenerateRequestHead = (req: http.ClientRequest) => {
 
 // this function has to be sync via callback because it is called by the Agent.addRequest method, which expect a sync function
 export const getFirstWorkingFamily = (
-  { port, host }: Pick<http.RequestOptions, 'port' | 'host'>,
+  { port, host }: Pick<AgentRequestOptions, 'port' | 'host'>,
   familyCache: FamilyCache,
   cb: (family?: net.family) => void,
 ) => {
@@ -201,44 +210,42 @@ export class CombinedAgent {
   }
 
   // called by Node.js whenever a new request is made internally
-  // NOTE: this function has to be sync via callback because it is called by the Agent.addRequest method, which expect a sync function
-  addRequest (req: http.ClientRequest, options: http.RequestOptions) {
+  addRequest (req: http.ClientRequest, options: http.RequestOptions & Pick<AgentRequestOptions, 'host' | 'port'>) {
     _.merge(req, lenientOptions)
 
     const isHttps = isRequestHttps(options)
 
-    // Ensure that HTTPS requests are using 443
     if (isHttps && options.port === 80) {
       options.port = 443
     }
 
-    if (!options.href) {
+    const agentOptions: AgentRequestOptions = Object.assign(options, {
       // options.path can contain query parameters, which url.format will not-so-kindly urlencode for us...
       // so just append it to the resultant URL string
-      options.href = url.format({
+      href: options.href || url.format({
         protocol: isHttps ? 'https:' : 'http:',
         slashes: true,
         hostname: options.host,
         port: options.port,
-      }) + options.path
-    }
+      }) + options.path,
+    })
 
-    const uri = options.uri = options.uri ?? url.parse(options.href)
+    const uri = agentOptions.uri = agentOptions.uri ?? url.parse(agentOptions.href)
 
-    debug('addRequest called %o', { isHttps, ..._.pick(options, 'href') })
+    debug('addRequest called %o', { isHttps, ..._.pick(agentOptions, 'href') })
 
-    return getFirstWorkingFamily(options, this.familyCache, (family?: net.family) => {
-      options.family = family
+    return getFirstWorkingFamily(agentOptions, this.familyCache, (family?: net.family) => {
+      agentOptions.family = family
 
-      debug('got family %o', _.pick(options, 'family', 'href'))
+      debug('got family %o', _.pick(agentOptions, 'family', 'href'))
 
       if (isHttps) {
-        _.assign(options, clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(uri))
+        _.assign(agentOptions, clientCertificateStoreSingleton.getClientCertificateAgentOptionsForUrl(uri))
 
-        return this.httpsAgent.addRequest(req, options)
+        return this.httpsAgent.addRequest(req, agentOptions)
       }
 
-      return this.httpAgent.addRequest(req, options)
+      return this.httpAgent.addRequest(req, agentOptions)
     })
   }
 }
@@ -283,7 +290,7 @@ class HttpAgent extends http.Agent {
     this.httpsAgent = new https.Agent({ keepAlive: true })
   }
 
-  addRequest (req: http.ClientRequest, options: http.RequestOptions) {
+  addRequest (req: http.ClientRequest, options: AgentRequestOptions) {
     if (process.env.HTTP_PROXY || process.env.HTTP_PROXY_TARGET_FOR_ORIGIN_REQUESTS) {
       const proxy = getProxyOrTargetOverrideForUrl(options.href)
 
@@ -376,8 +383,7 @@ class HttpsAgent extends https.Agent {
       if (proxy) {
         options.proxy = <string>proxy
 
-        // If no callback is provided, we can't handle the async proxy connection
-        // Return the direct connection instead
+        // The proxied socket connects asynchronously, so without a callback fall back to a direct connection
         if (!cb) {
           return super.createConnection(options)
         }
@@ -475,7 +481,6 @@ class HttpsAgent extends https.Agent {
 // this functionality to actually reject in unauthorized situations.
 const agent = new CombinedAgent()
 
-// This agent always rejects unauthorized certificates.
 const strictAgent = new CombinedAgent({}, {
   rejectUnauthorized: true,
 })

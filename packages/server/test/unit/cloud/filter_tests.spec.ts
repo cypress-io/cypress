@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { getEligibleTestTitles } from '../../../lib/cloud/filter_tests'
+import type { FilterActionType, TestAction_v1Type } from '../../../lib/validations/cloudValidations'
 
-const filterAction = (payload) => {
+type FilterPayload = FilterActionType['payload']
+
+const filterAction = (payload: Pick<FilterPayload, 'tests'> & Partial<FilterPayload>): FilterActionType => {
   return {
     action: 'FILTER',
     clientId: null,
@@ -81,7 +84,7 @@ describe('lib/cloud/filter_tests', () => {
     })
 
     it('ignores non-FILTER actions alongside a FILTER action', () => {
-      const actions = [
+      const actions: TestAction_v1Type[] = [
         { action: 'SKIP', type: 'SPEC', clientId: null, payload: null },
         filterAction({
           filter: ['failed'],

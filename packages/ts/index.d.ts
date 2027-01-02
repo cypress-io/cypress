@@ -1,4 +1,4 @@
-// missing type definitions for libraries
+// Types for libraries that ship none, and for internals Node's own types leave out
 
 /// <reference path="typedefs/cypress-get-windows-proxy.d.ts" />
 /// <reference path="typedefs/cypress-request-promise.d.ts" />
@@ -24,13 +24,13 @@ declare module 'http' {
     }
 
     interface RequestOptions extends ClientRequestArgs {
-      _agentKey: Optional<symbol>
-      host: string
-      href: string
-      port: number
-      proxy: Optional<string>
-      servername: Optional<string>
-      socket: Optional<Socket>
+      _agentKey?: Optional<symbol>
+      host?: string
+      href?: string
+      port?: number
+      proxy?: Optional<string>
+      servername?: Optional<string>
+      socket?: Optional<Socket>
       uri?: Url
     }
 }
