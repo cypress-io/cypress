@@ -429,20 +429,6 @@ declare namespace Cypress {
   log.get() // $ExpectType LogConfig
   log.get('name') // $ExpectType string
   log.get('$el') // $ExpectType JQuery<HTMLElement>
-
-  const createTodoLog = Cypress.log({
-    name: 'createTodo',
-    message: 'Buy oat milk',
-    groupStart: true,
-    defaultCollapsedState: 'closed',
-  })
-
-  cy.then(() => createTodoLog.endGroup()) // $ExpectType Chainable<undefined>
-  createTodoLog.get('defaultCollapsedState') // $ExpectType "closed" | "open"
-
-  Cypress.log({ name: 'seeded', message: '3 users', groupEnd: true })
-  Cypress.log({ groupStart: 'yes' }) // $ExpectError
-  Cypress.log({ defaultCollapsedState: 'collapsed' }) // $ExpectError
 }
 
 // CypressLocalStorageTest

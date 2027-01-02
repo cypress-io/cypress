@@ -73,7 +73,7 @@ describe('cy/commands/actions/press', () => {
       set: vi.fn(),
       snapshot: vi.fn(),
       _hasInitiallyLogged: false,
-      endGroup: vi.fn(),
+      groupEnd: vi.fn(),
     }
 
     Cypress.log.mockReturnValue(logReturnValue)

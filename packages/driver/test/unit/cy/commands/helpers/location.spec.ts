@@ -43,7 +43,7 @@ describe('cy/commands/helpers/location', () => {
       set: vi.fn(),
       snapshot: vi.fn(),
       _hasInitiallyLogged: false,
-      endGroup: vi.fn(),
+      groupEnd: vi.fn(),
     }
 
     mockCypress.log.mockReturnValue(mockLogReturnValue)

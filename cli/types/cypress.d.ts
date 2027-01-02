@@ -7208,19 +7208,6 @@ declare namespace Cypress {
     set<K extends keyof LogConfig>(key: K, value: LogConfig[K]): Log
     set(options: Partial<LogConfig>): Log
     snapshot(name?: string, options?: { at?: number, next: string }): Log
-    /**
-     * End the group this log started with `groupStart`, so the logs after it
-     * go back to the outer level. Call it in a `.then()` after the commands in
-     * the group, because those commands run after the code that queued them.
-     * An unended group ends when a command fails or the test ends.
-     * @see https://on.cypress.io/cypress-log
-     * @example
-     *    const log = Cypress.log({ name: 'createTodo', message: name, groupStart: true })
-     *
-     *    cy.get('.new-todo').type(`${name}{enter}`)
-     *    cy.then(() => log.endGroup())
-     */
-    endGroup(): void
   }
 
   interface LogConfig extends Timeoutable {
@@ -7242,21 +7229,6 @@ declare namespace Cypress {
     end: boolean
     /** Return an object that will be printed in the dev tools console */
     consoleProps(): ObjectLike
-    /**
-     * Set to true to nest the logs that come after this one under it in the
-     * Command Log, until you call `endGroup()` on it or a log sets `groupEnd`.
-     * To group commands in a test, use `cy.group()`, which ends the group for you.
-     * @see https://on.cypress.io/cypress-log
-     */
-    groupStart: boolean
-    /** Set to true to end the current group after this log, which is the group's last entry */
-    groupEnd: boolean
-    /**
-     * Whether a group started with `groupStart` is open or collapsed in the
-     * Command Log when it first appears
-     * @default 'open'
-     */
-    defaultCollapsedState: 'open' | 'closed'
   }
 
   interface Response<T> {
