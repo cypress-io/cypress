@@ -29,7 +29,6 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     spec.specFileExtension // $ExpectType string | undefined
   })
 
-  // `cypress open` with `experimentalInteractiveRunEvents` calls the handler without results
   on('after:spec', (spec, results) => {
     results // $ExpectType RunResult | undefined
 

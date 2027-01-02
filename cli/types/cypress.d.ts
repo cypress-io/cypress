@@ -6810,7 +6810,7 @@ declare namespace Cypress {
     (action: 'after:run', fn: (results: CypressCommandLine.CypressRunResult | CypressCommandLine.CypressFailedRunResult) => void | Promise<void>): void
     (action: 'after:screenshot', fn: (details: ScreenshotDetails) => void | AfterScreenshotReturnObject | Promise<AfterScreenshotReturnObject>): void
     /**
-     * `results` is `undefined` when the handler runs in `cypress open` with `experimentalInteractiveRunEvents` enabled, because interactive mode records no run results.
+     * `results` is only passed in `cypress run`. In `cypress open` with `experimentalInteractiveRunEvents` enabled, the handler receives the spec alone, so `results` is `undefined`.
      */
     (action: 'after:spec', fn: (spec: Spec, results: CypressCommandLine.RunResult | undefined) => void | Promise<void>): void
     (action: 'before:run', fn: (runDetails: BeforeRunDetails) => void | Promise<void>): void
