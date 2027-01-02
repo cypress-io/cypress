@@ -24,13 +24,13 @@ declare module 'http' {
     }
 
     interface RequestOptions extends ClientRequestArgs {
-      _agentKey: Optional<symbol>
-      host: string
-      href: string
-      port: number
-      proxy: Optional<string>
-      servername: Optional<string>
-      socket: Optional<Socket>
+      _agentKey?: Optional<symbol>
+      host?: string
+      href?: string
+      port?: number
+      proxy?: Optional<string>
+      servername?: Optional<string>
+      socket?: Optional<Socket>
       uri?: Url
     }
 }
