@@ -48,12 +48,13 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     details.size // $ExpectType number
     details.takenAt // $ExpectType string
     details.duration // $ExpectType number
-    details.dimensions // $ExpectType Dimensions
+    details.dimensions // $ExpectType ScreenshotDimensions
     details.multipart // $ExpectType boolean
-    details.pixelRatio // $ExpectType number
-    details.name // $ExpectType string
+    details.pixelRatio // $ExpectType number | undefined
+    details.name // $ExpectType string | null | undefined
     details.specName // $ExpectType string
-    details.testFailure // $ExpectType boolean
+    details.testFailure // $ExpectType boolean | undefined
+    details.testAttemptIndex // $ExpectType number
     details.path // $ExpectType string
     details.scaled // $ExpectType boolean
     details.blackout // $ExpectType string[]
@@ -61,11 +62,10 @@ const pluginConfig2: Cypress.PluginConfig = (on, config) => {
     return {
       path: '/path/to/screenshot',
       size: 1000,
-      // FIXME: why can't dimensions be included?
-      // dimensions: {
-      //   width: 100,
-      //   height: 100,
-      // }
+      dimensions: {
+        width: 100,
+        height: 100,
+      },
     }
   })
 
@@ -122,6 +122,32 @@ const pluginConfig4: Cypress.PluginConfig = (on, config) => {
     },
   })
 }
+
+// allows a handler to resolve to nothing, but not to return a non-object
+const pluginConfigAfterScreenshot: Cypress.PluginConfig = (on, config) => {
+  on('after:screenshot', async (details) => {
+    if (!details.testFailure) {
+      return
+    }
+
+    return {
+      path: `/screenshots/failures/attempt-${details.testAttemptIndex}.png`,
+      dimensions: details.dimensions,
+    }
+  })
+
+  on('after:screenshot', () => 'renamed-screenshot.png') // $ExpectError
+
+  on('after:screenshot', async () => 'renamed-screenshot.png') // $ExpectError
+}
+
+// clip requires x and y, the shape Cypress.Dimensions describes
+cy.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 720 } })
+cy.screenshot({ clip: { width: 1280, height: 720 } }) // $ExpectError
+
+const clipRegion: Cypress.Dimensions = { x: 0, y: 0, width: 1280, height: 720 }
+
+cy.screenshot({ clip: clipRegion })
 
 // does not allow returning unknown properties
 const pluginConfig5: Cypress.PluginConfig = (on, config) => { // $ExpectError
