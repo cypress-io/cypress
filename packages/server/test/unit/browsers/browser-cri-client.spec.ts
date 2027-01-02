@@ -1878,6 +1878,69 @@ describe('lib/browsers/browser-cri-client', function () {
       expectCalledWith(browserClient.browserClient.off, 'Network.requestWillBeSent', mockCurrentlyAttachedStudioTarget.queue.subscriptions[0].cb)
     })
 
+    describe('browser context of the next tab', function () {
+      const resetTargets = async () => {
+        send.withArgs('Target.createTarget').resolves({ targetId: '101' })
+        send.withArgs('Target.closeTarget', { targetId: '100' }).resolves()
+
+        const browserClient = await getClient() as any
+
+        criClientCreate.withArgs(fieldsMatching({ target: '101' })).resolves({ targetId: '101', clone: vi.fn(async () => ({})) })
+        browserClient.currentlyAttachedTarget = {
+          targetId: '100',
+          close: vi.fn(async () => {}),
+          queue: { subscriptions: [] },
+        }
+
+        await browserClient.resetBrowserTargets(true)
+
+        expect(browserClient.currentlyAttachedTarget.targetId).toBe('101')
+      }
+
+      // https://github.com/cypress-io/cypress/issues/29782
+      it('creates a private context if the browser was launched in private mode', async function () {
+        send.withArgs('Target.getTargetInfo', { targetId: '100' }).resolves({ targetInfo: { browserContextId: 'launched-private' } })
+        send.withArgs('Target.getBrowserContexts').resolves({ browserContextIds: [], defaultBrowserContextId: 'default' })
+        send.withArgs('Target.createBrowserContext').resolves({ browserContextId: 'created-private' })
+
+        await resetTargets()
+
+        expectCalledWith(send, 'Target.createTarget', { url: 'about:blank', browserContextId: 'created-private' })
+      })
+
+      it('reuses the private context it created for an earlier spec', async function () {
+        send.withArgs('Target.getTargetInfo', { targetId: '100' }).resolves({ targetInfo: { browserContextId: 'created-private' } })
+        send.withArgs('Target.getBrowserContexts').resolves({ browserContextIds: ['created-private'], defaultBrowserContextId: 'default' })
+
+        await resetTargets()
+
+        expectNotCalledWith(send, 'Target.createBrowserContext')
+        expectCalledWith(send, 'Target.createTarget', { url: 'about:blank', browserContextId: 'created-private' })
+      })
+
+      it.each([
+        ['the tab is in the default context', 'default'],
+        ['the browser does not report its default context', undefined],
+      ])('uses the default context if %s', async function (_, defaultBrowserContextId) {
+        send.withArgs('Target.getTargetInfo', { targetId: '100' }).resolves({ targetInfo: { browserContextId: 'default' } })
+        send.withArgs('Target.getBrowserContexts').resolves({ browserContextIds: [], defaultBrowserContextId })
+
+        await resetTargets()
+
+        expectNotCalledWith(send, 'Target.createBrowserContext')
+        expectCalledWith(send, 'Target.createTarget', { url: 'about:blank' })
+      })
+
+      it('uses the default context if the tab is already gone', async function () {
+        send.withArgs('Target.getTargetInfo', { targetId: '100' }).rejects(new Error('No target with given id found'))
+        send.withArgs('Target.getBrowserContexts').resolves({ browserContextIds: [], defaultBrowserContextId: 'default' })
+
+        await resetTargets()
+
+        expectCalledWith(send, 'Target.createTarget', { url: 'about:blank' })
+      })
+    })
+
     it('closes the currently attached target without keeping a tab open', async function () {
       const mockCurrentlyAttachedTarget = {
         targetId: '100',
