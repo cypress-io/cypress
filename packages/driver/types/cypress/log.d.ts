@@ -10,7 +10,6 @@ declare namespace Cypress {
     get(): InternalLogConfig
     set<K extends keyof LogConfig | keyof InternalLogConfig>(key: K, value: LogConfig[K]): InternalLog
     set(options: Partial<LogConfig | InternalLogConfig>)
-    groupEnd(): void
   }
 
   type ReferenceAlias = {

@@ -43,7 +43,7 @@ describe('cy/commands/helpers/windows', () => {
       set: vi.fn(),
       snapshot: vi.fn(),
       _hasInitiallyLogged: false,
-      groupEnd: vi.fn(),
+      endGroup: vi.fn(),
     }
 
     mockCypress.log.mockReturnValue(mockLogReturnValue)
