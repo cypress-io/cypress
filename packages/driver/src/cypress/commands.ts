@@ -6,9 +6,10 @@ import $stackUtils from './stack_utils'
 import type { $Cy } from './cy'
 import type { QueryFunction } from './state'
 
-// Built-in commands that users may replace with Cypress.Commands.add() without an
-// error. `group` is here because users defined their own cy.group() before it was
-// built in, and their support files would otherwise throw on upgrade.
+// Built-in commands that Cypress.Commands.add() may replace without an error,
+// because support files commonly define their own: `mount` is added by the
+// component testing support file, `hover` is a stub that throws until a user
+// adds one, and users' support files define `group` to nest their steps.
 const PLACEHOLDER_COMMANDS = ['mount', 'hover', 'group']
 
 const builtInCommands = [

@@ -25,7 +25,7 @@ export default (Commands, Cypress, cy) => {
         return $errUtils.throwErrByPath('group.invalid_fn')
       }
 
-      // an empty displayName shows the label alone, with no "group" before it
+      // an empty displayName tells the reporter to show the label alone, with no "group" before it
       const options = _.defaults({}, userOptions, { log: true, collapsed: false, displayName: '' })
 
       const groupConfig: Cypress.LogGroup.Config = {
@@ -37,7 +37,7 @@ export default (Commands, Cypress, cy) => {
         defaultCollapsedState: options.collapsed ? 'closed' : 'open',
         consoleProps: options.consoleProps,
         // the group command itself finishes before the commands it groups run,
-        // so the log is ended by logGroup once the last of them has
+        // so logGroup ends the log once the last of them has run
         autoEnd: false,
       }
 

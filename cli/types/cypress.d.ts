@@ -1814,8 +1814,8 @@ declare namespace Cypress {
     group<S>(label: string, options: Partial<GroupOptions>, fn: () => Chainable<S>): Chainable<S>
     group(label: string, options: Partial<GroupOptions>, fn: () => void): Chainable
     // Last because `Cypress.Commands.add('group', fn)` types `fn` from the last
-    // overload, and users' own group commands before this one was built in take
-    // `(label, fn)`.
+    // overload, and a user's own group command, which may replace this one,
+    // usually takes `(label, fn)`.
     group(label: string, fn: () => void): Chainable
 
     /**

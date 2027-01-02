@@ -32,7 +32,8 @@ import { CircleRegularIcon, CircleSolidIcon } from '../lib/font-awesome-icons'
 const displayName = (model: CommandModel) => model.displayName || model.name
 // An empty displayName makes the message the entry's bold label, so
 // cy.group('Fill in shipping address') shows `Fill in shipping address`, not
-// `group Fill in shipping address`. An older reporter falls back to the name.
+// `group Fill in shipping address`. A reporter without this check falls back to
+// the name, so it still shows the keyword and the label.
 const showsMessageAsName = (model: CommandModel) => model.displayName === '' && !!model.displayMessage
 
 const methodLabel = (model: CommandModel) => {
