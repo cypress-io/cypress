@@ -148,6 +148,10 @@ describe('privileged commands', () => {
         .within(() => {
           cy.task('return:arg', 'within eval arg')
         })
+
+        cy.group('Seed the database', () => {
+          cy.task('return:arg', 'group eval arg')
+        })
       `)
     })
 
@@ -175,6 +179,12 @@ describe('privileged commands', () => {
         if (!isWebkit) {
           cy.origin('http://foobar.com:3500', () => {})
         }
+      })
+    })
+
+    it('passes in test body cy.group() callback', () => {
+      cy.group('Seed the database', () => {
+        cy.task('return:arg', 'group arg')
       })
     })
 

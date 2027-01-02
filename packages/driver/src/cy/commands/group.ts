@@ -6,6 +6,21 @@ import logGroup from '../logGroup'
 type GroupCallback = () => unknown
 
 export default (Commands, Cypress, cy) => {
+  // Named so the privileged command channel can find a cy.group() callback in the
+  // stack of a cy.task() or cy.readFile() called inside it, as it does thenFn and
+  // withinFn, in browsers where the stack of evaluated code has no spec file URL.
+  const groupFn = (log: Cypress.Log | undefined, callback: GroupCallback) => {
+    if (log) {
+      cy.on('command:failed', (command, err) => {
+        if (!log.get('ended')) {
+          log.error(err)
+        }
+      })
+    }
+
+    return callback()
+  }
+
   Commands.addAll({
     group (label: string, optionsOrFn?: Partial<Cypress.GroupOptions> | GroupCallback, fn?: GroupCallback) {
       let userOptions: Partial<Cypress.GroupOptions> = {}
@@ -41,17 +56,7 @@ export default (Commands, Cypress, cy) => {
         autoEnd: false,
       }
 
-      return logGroup(Cypress, groupConfig, (log) => {
-        if (log) {
-          cy.on('command:failed', (command, err) => {
-            if (!log.get('ended')) {
-              log.error(err)
-            }
-          })
-        }
-
-        return callback()
-      })
+      return logGroup(Cypress, groupConfig, (log) => groupFn(log, callback))
     },
   })
 }

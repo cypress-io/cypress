@@ -62,9 +62,9 @@ describe('privileged channel', () => {
       Uint32Array,
     }
 
-    runPrivilegedChannel = () => {
+    runPrivilegedChannel = ({ browserFamily = 'chromium' } = {}) => {
       return eval(`${secureChannelScript}`)({
-        browserFamily: 'chromium',
+        browserFamily,
         isSpecBridge: false,
         key: '1234',
         namespace: '__cypress',
@@ -270,6 +270,36 @@ describe('privileged channel', () => {
 
       expect(subtleBody.hash).toBe(jsBody.hash)
       expect(subtleBody.hash).toBe(sha256(JSON.stringify([packet, [sha256(contents)]])))
+    })
+
+    // stacks below follow WebKit's `functionName@url:line:column` frame format, with no
+    // spec file frame, as for code evaluated in the spec
+    const webkitGroupCallbackStack = [
+      'command stack error',
+      'groupFn@http://localhost:1234/__cypress/runner/cypress_runner.js:4821:17',
+      'eval code@',
+      'eval@[native code]',
+    ].join('\n')
+
+    it('verifies a privileged command in a cy.group() callback in evaluated code in WebKit', () => {
+      const { onCommandInvocation } = runPrivilegedChannel({ browserFamily: 'webkit' })
+
+      onCommandInvocation({ name: 'group', args: ['Seed the database'] })
+
+      specStack = webkitGroupCallbackStack
+
+      expect(onCommandInvocation({ name: 'task', args: ['db:seed'] })).toBeDefined()
+    })
+
+    it('does not verify a privileged command in a cy.group() callback in WebKit when cy.group() was not called from the spec', () => {
+      const { onCommandInvocation } = runPrivilegedChannel({ browserFamily: 'webkit' })
+
+      specStack = 'Error: command stack error\n    at http://localhost:1234/app.js:1:1'
+      onCommandInvocation({ name: 'group', args: ['Seed the database'] })
+
+      specStack = webkitGroupCallbackStack
+
+      expect(onCommandInvocation({ name: 'task', args: ['db:seed'] })).toBeUndefined()
     })
   })
 

@@ -76,7 +76,7 @@
   }
 
   const isInCallback = (err) => {
-    return stringIncludes.call(err.stack, 'thenFn@') || stringIncludes.call(err.stack, 'withinFn@')
+    return stringIncludes.call(err.stack, 'thenFn@') || stringIncludes.call(err.stack, 'withinFn@') || stringIncludes.call(err.stack, 'groupFn@')
   }
 
   const hasCallbackInsideEval = (err) => {
@@ -128,6 +128,7 @@
 
   const callbackCommands = [
     'each',
+    'group',
     'then',
     'within',
   ]
