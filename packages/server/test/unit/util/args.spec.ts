@@ -328,6 +328,28 @@ describe('lib/util/args', () => {
       })
     })
 
+    // https://github.com/cypress-io/cypress/issues/35910
+    it('keeps numeric-looking values that do not round-trip as strings', () => {
+      const options = toObject(['--env', 'version=1.10,id=1234567890123456789,exp=12e3,count=1234,ratio=1.5'])
+
+      expect(options.config.env).toStrictEqual({
+        version: '1.10',
+        id: '1234567890123456789',
+        exp: '12e3',
+        count: 1234,
+        ratio: 1.5,
+      })
+    })
+
+    it('keeps numeric-looking --expose values that do not round-trip as strings', () => {
+      const options = toObject(['--expose', 'version=1.10,count=1234'])
+
+      expect(options.expose).toStrictEqual({
+        version: '1.10',
+        count: 1234,
+      })
+    })
+
     // https://github.com/cypress-io/cypress/issues/6810
     it('handles values that are arrays', () => {
       const options = toObject(['--env', 'foo="[bar1,bar2,bar3]"'])
