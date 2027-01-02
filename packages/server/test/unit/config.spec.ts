@@ -56,8 +56,8 @@ describe('lib/config', () => {
     let projectRoot: string
 
     const setup = (cypressJson: any = {}, cypressEnvJson = {}) => {
-      vi.spyOn(ctx.lifecycleManager._configManager!, 'getConfigFileContents').mockResolvedValue({ ...cypressJson, e2e: cypressJson.e2e ?? { supportFile: false } })
-      vi.spyOn(ctx.lifecycleManager._configManager!, 'reloadCypressEnvFile').mockResolvedValue(cypressEnvJson)
+      vi.spyOn(ctx.lifecycleManager['_configManager']!, 'getConfigFileContents').mockResolvedValue({ ...cypressJson, e2e: cypressJson.e2e ?? { supportFile: false } })
+      vi.spyOn(ctx.lifecycleManager['_configManager']!, 'reloadCypressEnvFile').mockResolvedValue(cypressEnvJson)
     }
 
     beforeEach(async () => {
@@ -112,21 +112,21 @@ describe('lib/config', () => {
       })
 
       it('can override default port', () => {
-        return ctx.lifecycleManager.getFullInitialConfig({ port: 8080 })
+        return ctx.lifecycleManager.getFullInitialConfig({ config: { port: 8080 } })
         .then((obj) => {
           expect(obj.port).toBe(8080)
         })
       })
 
       it('updates browserUrl', () => {
-        return ctx.lifecycleManager.getFullInitialConfig({ port: 8080 })
+        return ctx.lifecycleManager.getFullInitialConfig({ config: { port: 8080 } })
         .then((obj) => {
           expect(obj.browserUrl).toBe('http://localhost:8080/__/')
         })
       })
 
       it('updates proxyUrl', () => {
-        return ctx.lifecycleManager.getFullInitialConfig({ port: 8080 })
+        return ctx.lifecycleManager.getFullInitialConfig({ config: { port: 8080 } })
         .then((obj) => {
           expect(obj.proxyUrl).toBe('http://localhost:8080')
         })
@@ -969,7 +969,7 @@ describe('lib/config', () => {
       })
 
       describe('retries', () => {
-        [
+        ([
           [{ retries: null }, 'with null', null],
           [{ retries: 3 }, 'when a number', null],
           [{ retries: 3.2 }, 'when a float', 'Expected retries to be a positive number or null or an object with keys "openMode" and "runMode" with values of numbers, booleans, or nulls, or experimental configuration with key "experimentalStrategy" with value "detect-flake-but-always-fail" or "detect-flake-and-pass-on-threshold" and key "experimentalOptions" to provide a valid configuration for your selected strategy.'],
@@ -983,7 +983,7 @@ describe('lib/config', () => {
           [{ retries: { openMode: -1 } }, 'when openMode is a negative number', 'Expected retries.openMode to be a positive whole number greater than or equals 0 or null'],
           [{ retries: { openMode: 3, TypoRunMode: 3 } }, 'when there is an additional unknown key', 'Expected retries to be an object with keys "openMode" and "runMode" with values of numbers, booleans, or nulls.'],
           [{ retries: { openMode: 3, runMode: 3 } }, 'when both runMode and openMode are positive numbers', null],
-        ].forEach(([config, expectation, expectedError]) => {
+        ] satisfies [Record<string, unknown>, string, string | null][]).forEach(([config, expectation, expectedError]) => {
           it(`${expectedError ? 'fails' : 'passes'} ${expectation}`, () => {
             setup(config)
 
@@ -992,7 +992,16 @@ describe('lib/config', () => {
         })
       })
 
-      function pemCertificate () {
+      // Loose enough to hold the invalid values the validator has to reject
+      type ClientCertificatesConfig = {
+        clientCertificates: {
+          url: string | null
+          ca: string[]
+          certs: { cert?: string | null, key?: string | null, pfx?: string, passphrase: string }[]
+        }[]
+      }
+
+      function pemCertificate (): ClientCertificatesConfig {
         return {
           clientCertificates: [
             {
@@ -1010,7 +1019,7 @@ describe('lib/config', () => {
         }
       }
 
-      function pfxCertificate () {
+      function pfxCertificate (): ClientCertificatesConfig {
         return {
           clientCertificates: [
             {
@@ -1052,8 +1061,7 @@ describe('lib/config', () => {
         it('detects invalid config with no certs', () => {
           const cfg = pemCertificate()
 
-          cfg.clientCertificates[0].certs = null
-          setup(cfg)
+          setup({ clientCertificates: [{ ...cfg.clientCertificates[0], certs: null }] })
 
           return expectValidationFails('clientCertificates[0].certs to be an array of certs.\n\nInstead the value was: null')
         })
