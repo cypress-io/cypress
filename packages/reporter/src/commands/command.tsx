@@ -30,6 +30,18 @@ import { SelfHealedBadge } from '../lib/selfHealedBadge'
 import { CircleRegularIcon, CircleSolidIcon } from '../lib/font-awesome-icons'
 
 const displayName = (model: CommandModel) => model.displayName || model.name
+// An empty displayName makes the message the entry's bold label, so
+// cy.group('Fill in shipping address') shows `Fill in shipping address`, not
+// `group Fill in shipping address`. An older reporter falls back to the name.
+const showsMessageAsName = (model: CommandModel) => model.displayName === '' && !!model.displayMessage
+
+const methodLabel = (model: CommandModel) => {
+  if (showsMessageAsName(model)) {
+    return model.displayMessage
+  }
+
+  return model.event && model.type !== 'system' ? `(${displayName(model)})` : displayName(model)
+}
 const nameClassName = (name: string) => name.replace(/\s+/g, '-')
 
 const md = new Markdown()
@@ -342,13 +354,13 @@ const CommandDetails: React.FC<CommandDetailsProps> = observer(({ model, groupId
   <span className={cs('command-info')}>
     <span className={cs('command-method', { 'command-method-child': !model.hasChildren })}>
       <span>
-        {model.event && model.type !== 'system' ? `(${displayName(model)})` : displayName(model)}
+        {methodLabel(model)}
       </span>
     </span>
     {!!groupId && model.type === 'system' && model.state === 'failed' && <StateIcon data-cy="failed-icon-indicator" aria-hidden state={model.state} iconSize="12" />}
     {model.referencesAlias ?
       <AliasesReferences model={model} aliasesWithDuplicates={aliasesWithDuplicates} />
-      : <Message model={model} />}
+      : !showsMessageAsName(model) && <Message model={model} />}
   </span>
 ))
 

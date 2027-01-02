@@ -25,7 +25,8 @@ export default (Commands, Cypress, cy) => {
         return $errUtils.throwErrByPath('group.invalid_fn')
       }
 
-      const options = _.defaults({}, userOptions, { log: true, collapsed: false })
+      // an empty displayName shows the label alone, with no "group" before it
+      const options = _.defaults({}, userOptions, { log: true, collapsed: false, displayName: '' })
 
       const groupConfig: Cypress.LogGroup.Config = {
         name: 'group',

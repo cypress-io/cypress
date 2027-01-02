@@ -74,6 +74,51 @@ describe('commands', () => {
     })
   })
 
+  describe('label', () => {
+    const mountGroup = (displayName?: string) => {
+      cy.mount(
+        <div>
+          <Command
+            model={new CommandModel({
+              name: 'group',
+              displayName,
+              message: 'Fill in shipping address',
+              state: 'passed',
+              type: 'parent',
+              numElements: 1,
+              hookId: '1',
+              id: 1,
+              testId: '1',
+            })}
+            scrollIntoView={() => {}}
+            aliasesWithDuplicates={[]}
+          />
+        </div>,
+      )
+    }
+
+    it('shows the message alone as the label when displayName is empty', () => {
+      mountGroup('')
+
+      cy.get('.command-method').should('have.text', 'Fill in shipping address')
+      cy.get('.command-message').should('not.exist')
+    })
+
+    it('shows the displayName before the message', () => {
+      mountGroup('step')
+
+      cy.get('.command-method').should('have.text', 'step')
+      cy.get('.command-message').should('have.text', 'Fill in shipping address')
+    })
+
+    it('shows the name before the message when there is no displayName', () => {
+      mountGroup()
+
+      cy.get('.command-method').should('have.text', 'group')
+      cy.get('.command-message').should('have.text', 'Fill in shipping address')
+    })
+  })
+
   describe('sessionPill', () => {
     const statusList: Array<{
       state: TestState

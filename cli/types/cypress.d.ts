@@ -3295,10 +3295,8 @@ declare namespace Cypress {
      */
     collapsed: boolean
     /**
-     * Replaces "group" as the label before the message in the Command Log,
-     * for example `'step'`.
-     *
-     * @default 'group'
+     * A word to show in bold before the label in the Command Log, for example
+     * `'step'`. By default, the Command Log shows the label alone.
      */
     displayName: string
     /**

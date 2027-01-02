@@ -94,7 +94,17 @@ describe('src/cy/commands/group', () => {
     })
   })
 
-  it('shows the displayName in place of "group"', function () {
+  it('shows the label with no keyword before it by default', function () {
+    cy.group('Add a product to the cart', () => {
+      cy.wrap('sku-48213')
+    })
+
+    cy.then(function () {
+      expect(logNamed(this.logs, 'group').get('displayName')).to.eq('')
+    })
+  })
+
+  it('shows the displayName before the label', function () {
     cy.group('Add a product to the cart', { displayName: 'step' }, () => {
       cy.wrap('sku-48213')
     })
